@@ -86,7 +86,7 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 - `get_player_bio(name)` → `PlayerBioDict | None`
 - `process_player_attributes(...)` — OCR + prefill attributes
 - `buffer_player_attributes(...)` — stage attributes for save
-- `save_player()` — persist buffered player
+- `save_player()` → `str` — persist buffered player, returning the saved player's name
 - `save_financial_data(...)` — persist financial snapshot
 - `add_injury_record(...)` — persist injury record
 - `loan_out_player(player_name, in_game_date, length_seasons, wage_percentage)` / `return_loan_player(player_name, in_game_date)` / `sell_player(player_name, in_game_date)` / `retire_player(player_name, in_game_date)`
@@ -94,6 +94,8 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 - `buffer_player_signing(signing)` — stage a confirmed re-signing or loan-in (length in seasons + wage %) for the buffered player
 - `get_player_club_status(name)` → `PlayerClubStatus | None` — owned / loaned_out / loaned_in / sold / retired / loan_in_ended, with the scheduled loan end and departure date; drives the Sell/Loan page buttons and the re-sign confirmation
 - `check_early_loan_end(player_name, in_game_date)` → `datetime | None` — the scheduled loan end if the given date is before it (for the early-end warning)
+- `player_has_financial_data(name)` → `bool` — whether the player has any financial snapshot; the add-player forms use it to offer adding financials after a save
+- `queue_financial_player(name)` / `consume_queued_financial_player()` → `str | None` — carry a player name to `AddFinancialFrame` so it opens with that player selected (consuming clears the queue)
 
 **Match workflow:**
 - `process_match_stats()` — OCR the match overview screen
@@ -226,6 +228,7 @@ Key validation rules already enforced:
 - `tackles_won` cannot exceed `tackles`
 - Goals cannot exceed shots (enforced in app service layer)
 - Dates accept both UI format (`dd/mm/yy`, `dd/mm/yyyy`) and ISO format for JSON round-tripping
+- Match and sell dates get a soft (dismissible) warning when they fall too long after the latest match: `max_days_after_latest_match()` in `src/utils.py` allows 30 days within the same season (seasons start on 1 July) and 120 days into a later one. Attribute and financial snapshot dates keep a flat 365 days
 - `match_rating: float | None` stores the custom algorithm output (0.0–10.0), not EA's native rating
 
 **The `match_rating` field in persisted data is the output of the custom analytics algorithm, not EA's built-in system.** Never conflate these.
