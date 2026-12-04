@@ -17,6 +17,7 @@ loading, persistence, and UI presentation are handled elsewhere.
 """
 
 import logging
+from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Final, cast
 
@@ -1557,9 +1558,7 @@ class MatchRatingsService:
         self, opponent_goals: int | float, minutes_played: float, magnitude: float
     ) -> float:
         """Return -magnitude when 3+ goals were conceded with 60+ minutes played."""
-        if opponent_goals >= 3 and minutes_played >= 60:
-            return -magnitude
-        return 0.0
+        return -magnitude if opponent_goals >= 3 and minutes_played >= 60 else 0.0
 
     def _wasted_shots_penalty(
         self, performance_metrics: dict[str, float], per_shot: float
@@ -1759,7 +1758,7 @@ class MatchRatingsService:
     def _defensive_retention(
         self,
         opponent_goals: int | float,
-        table: dict[int, float] | None = None,
+        table: Mapping[int, int | float] | None = None,
     ) -> float:
         """Return the share of the quality bonus kept given goals conceded.
 
