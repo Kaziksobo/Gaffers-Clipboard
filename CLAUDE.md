@@ -89,7 +89,11 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 - `save_player()` — persist buffered player
 - `save_financial_data(...)` — persist financial snapshot
 - `add_injury_record(...)` — persist injury record
-- `loan_out_player(player_name)` / `return_loan_player(player_name)` / `sell_player(player_name, in_game_date)`
+- `loan_out_player(player_name, in_game_date, length_seasons, wage_percentage)` / `return_loan_player(player_name, in_game_date)` / `sell_player(player_name, in_game_date)` / `retire_player(player_name, in_game_date)`
+- `end_loan_in_player(player_name, in_game_date)` / `buy_loaned_player(player_name, in_game_date)` — end a loan *into* the club, or buy a loaned-in player permanently
+- `buffer_player_signing(signing)` — stage a confirmed re-signing or loan-in (length in seasons + wage %) for the buffered player
+- `get_player_club_status(name)` → `PlayerClubStatus | None` — owned / loaned_out / loaned_in / sold / retired / loan_in_ended, with the scheduled loan end and departure date; drives the Sell/Loan page buttons and the re-sign confirmation
+- `check_early_loan_end(player_name, in_game_date)` → `datetime | None` — the scheduled loan end if the given date is before it (for the early-end warning)
 
 **Match workflow:**
 - `process_match_stats()` — OCR the match overview screen
@@ -121,7 +125,7 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 - `find_player_by_name(name)` → `Player | None`
 - `add_or_update_player(...)` — upsert a player record
 - `add_financial_data(...)` / `add_injury_record(...)`
-- `sell_player(...)` / `loan_out_player(...)` / `return_loan_player(...)`
+- `sell_player(...)` / `retire_player(...)` / `loan_out_player(...)` / `return_loan_player(...)` / `end_loan_in_player(...)` / `buy_loaned_player(...)` — each appends a dated `PlayerMovement`. Every dated write (`add_or_update_player`, `add_financial_data`, `add_injury_record`, `add_suspension_record`, `add_match`, and the transfer methods) first ends any loan whose scheduled end is on or before that write's date, skipping the player(s) the write is about
 - `refresh_players()` — reload players from disk into memory cache
 
 **Matches:**
@@ -213,6 +217,8 @@ Key models:
 - `OutfieldPlayerPerformance` / `GoalkeeperPerformance` — discriminated by `performance_type`
 - `MatchStats` — team-level match statistics
 - `CareerMetadata` / `CareerDetail` — career save configuration
+
+**Club status is a movement history.** `Player.movement_history` (a list of dated `PlayerMovement`: signed, sold, retired, loaned_out, loan_return, loaned_in, loan_in_ended, loan_bought) is the **only stored** record of club status; `Player.sold` / `date_sold` / `loaned` are read-only properties derived from it. Career files from before the history existed carry `sold` / `date_sold` / `loaned` keys instead: a `Player` before-validator reads them once (a `signed` event at the first attribute snapshot, a `sold` event at `date_sold`, an undated loan-out when `loaned`) and they are never written back, so nothing is rewritten until the next save. The signing date is always the first attribute snapshot's date (the add-player form uses one date for both). A player who has left (`not is_active_at_club`) can only be re-added with an explicit signing, under the same record. No club names are stored. Loans out and in store `LoanTerms`: a length (0.5/1/2 seasons) and the wage % paid by the club the player is on loan at (us for a loan in, the other club for a loan out). A loan's end date is `loan_end_date()` in `src/utils.py`: the start of the transfer window it began in (1 Jul or 1 Jan) plus the length; a loan in that ends in the summer ends on 02/07 instead of 01/07. Loans end automatically (movement dated at the scheduled end, `automatic=True`) when a later update arrives, or manually; loans recorded before durations existed have no end date and stay manual. Players are still identified by name (unique); moving to ID-based identity is a roadmap follow-up.
 
 Key validation rules already enforced:
 - `distance_sprinted` cannot exceed `distance_covered`
