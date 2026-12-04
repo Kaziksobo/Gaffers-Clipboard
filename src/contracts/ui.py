@@ -21,7 +21,9 @@ from src.contracts.backend import (
     OCRStatsResult,
     PlayerAttributePayload,
     PlayerBioDict,
+    PlayerClubStatus,
     PlayerPerformancePayload,
+    PlayerSigningPayload,
     SuspensionDataPayload,
 )
 
@@ -344,11 +346,34 @@ class PlayerTransferControllerProtocol(Protocol):
     def sell_player(self, player_name: str, in_game_date: str) -> None:
         """Sell the selected player on the provided in-game date."""
 
-    def loan_out_player(self, player_name: str) -> None:
-        """Loan out the selected player."""
+    def retire_player(self, player_name: str, in_game_date: str) -> None:
+        """Retire the selected player on the provided in-game date."""
 
-    def return_loan_player(self, player_name: str) -> None:
-        """Return the selected player from loan."""
+    def loan_out_player(
+        self,
+        player_name: str,
+        in_game_date: str,
+        length_seasons: float,
+        wage_percentage: int,
+    ) -> None:
+        """Loan out the selected player for 0.5, 1 or 2 seasons from the date."""
+
+    def return_loan_player(self, player_name: str, in_game_date: str) -> None:
+        """Return the selected player from loan on the provided in-game date."""
+
+    def end_loan_in_player(self, player_name: str, in_game_date: str) -> None:
+        """End the selected loaned-in player's loan on the provided in-game date."""
+
+    def buy_loaned_player(self, player_name: str, in_game_date: str) -> None:
+        """Permanently buy the selected loaned-in player on the in-game date."""
+
+    def get_player_club_status(self, name: str) -> PlayerClubStatus | None:
+        """Describe where a player stands with the club, or None if unknown."""
+
+    def check_early_loan_end(
+        self, player_name: str, in_game_date: str
+    ) -> datetime | None:
+        """Return the scheduled loan end if the given date is before it."""
 
 
 @runtime_checkable
@@ -405,6 +430,12 @@ class PlayerBufferSaveControllerProtocol(Protocol):
         is_first_page: bool = True,
     ) -> None:
         """Stage player attributes for later persistence."""
+
+    def buffer_player_signing(self, signing: PlayerSigningPayload | None) -> None:
+        """Stage re-signing or loan-in details for the buffered player."""
+
+    def get_player_club_status(self, name: str) -> PlayerClubStatus | None:
+        """Describe where a player stands with the club, or None if unknown."""
 
     def save_player(self) -> None:
         """Persist the buffered player payload."""
@@ -625,6 +656,28 @@ class PlayerDropdownMixinHostProtocol(WarningDialogProtocol, Protocol):
         remove_on_loan: bool = False,
     ) -> list[str]:
         """Validate and return player names suitable for dropdown population."""
+
+
+@runtime_checkable
+class PlayerSigningMixinHostProtocol(WarningDialogProtocol, Protocol):
+    """Host object contract required by PlayerSigningMixin methods."""
+
+    controller: PlayerBufferSaveControllerProtocol
+    fonts: dict[str, ctk.CTkFont]
+    loan_in_var: ctk.BooleanVar
+    signing_available: bool
+    loan_check: ctk.CTkCheckBox
+    loan_frame: ctk.CTkFrame
+    loan_length_var: ctk.StringVar
+    loan_terms_frame: ctk.CTkFrame
+    loan_length_menu: ctk.CTkOptionMenu
+    loan_wage_entry: ctk.CTkEntry
+
+    def show_error(self, title: str, message: str) -> None:
+        """Display a blocking error dialog."""
+
+    def apply_loan_controls_state(self) -> None:
+        """Enable or disable the loan detail inputs to match the loan checkbox."""
 
 
 @runtime_checkable

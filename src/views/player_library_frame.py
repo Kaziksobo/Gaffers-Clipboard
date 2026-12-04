@@ -146,7 +146,9 @@ class PlayerLibraryFrame(BaseViewFrame):
                 self.controller.get_frame_class("LeftPlayerFrame")
             ),
         )
-        self.leave_button.grid(row=1, column=3, padx=10, pady=5, sticky="ew")
+        self.leave_button.grid(
+            row=2, column=1, columnspan=3, padx=10, pady=5, sticky="ew"
+        )
 
         self.add_suspension_button = ctk.CTkButton(
             self.lower_buttons_grid,
@@ -156,9 +158,7 @@ class PlayerLibraryFrame(BaseViewFrame):
                 self.controller.get_frame_class("AddSuspensionFrame")
             ),
         )
-        self.add_suspension_button.grid(
-            row=2, column=1, columnspan=3, padx=10, pady=5, sticky="ew"
-        )
+        self.add_suspension_button.grid(row=1, column=3, padx=10, pady=5, sticky="ew")
 
         self.home_button = ctk.CTkButton(
             self,

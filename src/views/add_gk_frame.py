@@ -14,13 +14,24 @@ import customtkinter as ctk
 from src.contracts.ui import AddGKFrameControllerProtocol, BaseViewThemeProtocol
 from src.utils import safe_int_conversion
 from src.views.base_view_frame import BaseViewFrame
-from src.views.mixins import EntryFocusMixin, OCRDataMixin, PlayerDropdownMixin
+from src.views.mixins import (
+    EntryFocusMixin,
+    OCRDataMixin,
+    PlayerDropdownMixin,
+    PlayerSigningMixin,
+)
 from src.views.widgets.scrollable_dropdown import ScrollableDropdown
 
 logger = logging.getLogger(__name__)
 
 
-class AddGKFrame(BaseViewFrame, OCRDataMixin, PlayerDropdownMixin, EntryFocusMixin):
+class AddGKFrame(
+    BaseViewFrame,
+    OCRDataMixin,
+    PlayerDropdownMixin,
+    PlayerSigningMixin,
+    EntryFocusMixin,
+):
     """Data-entry frame for goalkeeper bio and attribute updates.
 
     The frame supports both creating a new goalkeeper and updating an existing
@@ -130,6 +141,8 @@ class AddGKFrame(BaseViewFrame, OCRDataMixin, PlayerDropdownMixin, EntryFocusMix
             row=2, column=2, pady=(10, 5), padx=(10, 20), sticky="ew"
         )
 
+        self.build_signing_controls(self.name_and_date_frame, row=3)
+
         self.base_attr_row = ctk.CTkFrame(self)
         self.base_attr_row.grid(row=2, column=1, pady=(5, 10), sticky="nsew")
         self.base_attr_row.grid_columnconfigure(0, weight=1)
@@ -222,6 +235,8 @@ class AddGKFrame(BaseViewFrame, OCRDataMixin, PlayerDropdownMixin, EntryFocusMix
         self.in_game_date_entry.delete(0, "end")
         self.in_game_date_entry.configure(placeholder_text="dd/mm/yy")
 
+        self.reset_signing_controls()
+
         self.age_entry.delete(0, "end")
         self.age_entry.configure(placeholder_text="Age")
 
@@ -245,6 +260,7 @@ class AddGKFrame(BaseViewFrame, OCRDataMixin, PlayerDropdownMixin, EntryFocusMix
         Args:
             name (str): Display name selected in the player dropdown.
         """
+        self.set_signing_available(False)
         bio = self.controller.get_player_bio(name)
         if bio is None:
             return
@@ -337,8 +353,12 @@ class AddGKFrame(BaseViewFrame, OCRDataMixin, PlayerDropdownMixin, EntryFocusMix
         if not self._validate_required_fields(ui_data, is_existing_player):
             return
 
-        if not self._buffer_and_return(ui_data):
+        proceed, signing = self.resolve_signing(player_name, is_existing_player)
+        if not proceed:
             return
+        self.controller.buffer_player_signing(signing)
+
+        self._buffer_and_return(ui_data)
 
     def _get_height(self, invalid_fields: list[str]) -> str | None:
         """Validate and normalize the height field if the user provided one.

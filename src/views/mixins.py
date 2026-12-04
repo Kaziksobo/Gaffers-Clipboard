@@ -14,6 +14,8 @@ Mixin scope:
     repopulation.
 - `EntryFocusMixin`: recursive entry focus styling and success-flash button
     feedback.
+- `PlayerSigningMixin`: loan-in inputs on the add-player forms and the
+    confirmation prompt for re-signing a player who has left the club.
 
 Architectural intent:
 - Keep feature frames thin by extracting repeated controller-to-widget glue.
@@ -30,16 +32,25 @@ from typing import cast
 
 import customtkinter as ctk
 
-from src.contracts.backend import OCRScalar
+from src.contracts.backend import OCRScalar, PlayerSigningPayload
 from src.contracts.ui import (
     EntryFocusMixinHostProtocol,
     OCRStatsPayload,
     PerformanceSidebarMixinHostProtocol,
     PlayerDropdownMixinHostProtocol,
+    PlayerSigningMixinHostProtocol,
 )
 from src.exceptions import UIPopulationError
+from src.utils import safe_int_conversion
 
 logger = logging.getLogger(__name__)
+
+# Loan lengths offered by the game: UI label and the length in seasons.
+LOAN_LENGTH_CHOICES: dict[str, float] = {
+    "6 months (0.5 seasons)": 0.5,
+    "1 season": 1.0,
+    "2 seasons": 2.0,
+}
 
 
 class PlayerDropdownMixin:
@@ -335,3 +346,191 @@ class EntryFocusMixin:
                 text=original_text,
             ),
         )
+
+
+class PlayerSigningMixin:
+    """Adds loan-in inputs and the re-signing confirmation to add-player forms."""
+
+    def build_signing_controls(
+        self: PlayerSigningMixinHostProtocol, parent: ctk.CTkFrame, row: int
+    ) -> None:
+        """Create the "joining on loan" inputs inside the given container.
+
+        Args:
+            parent (ctk.CTkFrame): Container to place the controls in.
+            row (int): Grid row of `parent` to use.
+        """
+        self.loan_frame = ctk.CTkFrame(parent, fg_color="transparent")
+        self.loan_frame.grid(row=row, column=1, columnspan=2, pady=(0, 10), sticky="ew")
+        self.loan_frame.grid_columnconfigure(2, weight=1)
+        # An invisible spacer holds the row's height when everything else is hidden.
+        spacer = ctk.CTkFrame(
+            self.loan_frame, width=1, height=44, fg_color="transparent"
+        )
+        spacer.grid(row=0, column=3)
+        loan_frame = self.loan_frame
+
+        self.loan_in_var = ctk.BooleanVar(value=False)
+        self.loan_check = ctk.CTkCheckBox(
+            loan_frame,
+            text="Joining on loan",
+            font=self.fonts["body"],
+            variable=self.loan_in_var,
+            command=self.apply_loan_controls_state,
+        )
+
+        # The loan terms only exist while the box is ticked (see
+        # apply_loan_controls_state), so nothing unlabelled sits there otherwise.
+        self.loan_terms_frame = ctk.CTkFrame(loan_frame, fg_color="transparent")
+        self.loan_terms_frame.grid(row=0, column=1, sticky="w")
+        self.signing_available = True
+
+        self.loan_length_var = ctk.StringVar(value="1 season")
+        self.loan_length_menu = ctk.CTkOptionMenu(
+            self.loan_terms_frame,
+            values=list(LOAN_LENGTH_CHOICES),
+            variable=self.loan_length_var,
+            font=self.fonts["body"],
+            width=170,
+        )
+        self.loan_length_menu.grid(row=0, column=0, padx=5, pady=5)
+
+        wage_label = ctk.CTkLabel(
+            self.loan_terms_frame,
+            text="% of wage we pay:",
+            font=self.fonts["body"],
+        )
+        wage_label.grid(row=0, column=1, padx=(10, 5), pady=5)
+        self.loan_wage_entry = ctk.CTkEntry(
+            self.loan_terms_frame,
+            placeholder_text="0-100",
+            font=self.fonts["body"],
+            width=80,
+        )
+        self.loan_wage_entry.grid(row=0, column=2, padx=5, pady=5)
+
+        self.apply_loan_controls_state()
+
+    def apply_loan_controls_state(self: PlayerSigningMixinHostProtocol) -> None:
+        """Lay out the loan row to match the checkbox and the selected player.
+
+        With a player picked from the dropdown the row is empty (loan details only
+        apply to a new player or one who has left). Otherwise the checkbox is
+        centred while unticked, and moves left to make room for the loan length
+        and wage inputs once ticked.
+        """
+        if not self.signing_available:
+            self.loan_check.grid_remove()
+            self.loan_terms_frame.grid_remove()
+        elif self.loan_in_var.get():
+            self.loan_check.grid(row=0, column=0, padx=(20, 10), pady=5, sticky="w")
+            self.loan_terms_frame.grid()
+        else:
+            self.loan_terms_frame.grid_remove()
+            self.loan_check.grid(row=0, column=0, columnspan=3, pady=5)
+
+    def set_signing_available(
+        self: PlayerSigningMixinHostProtocol, available: bool
+    ) -> None:
+        """Show or hide the loan inputs, e.g. when an existing player is picked.
+
+        Hiding also unticks the box, so a stale loan choice cannot be saved.
+
+        Args:
+            available (bool): False to leave the row empty.
+        """
+        self.signing_available = available
+        if not available:
+            self.loan_in_var.set(False)
+        self.apply_loan_controls_state()
+
+    def reset_signing_controls(self: PlayerSigningMixinHostProtocol) -> None:
+        """Clear the loan inputs, e.g. when the form is shown again."""
+        self.loan_in_var.set(False)
+        self.loan_length_var.set("1 season")
+        self.loan_wage_entry.delete(0, "end")
+        self.signing_available = True
+        self.apply_loan_controls_state()
+
+    def resolve_signing(
+        self: PlayerSigningMixinHostProtocol,
+        player_name: str,
+        is_existing_player: bool,
+    ) -> tuple[bool, PlayerSigningPayload | None]:
+        """Work out how the player joins the club, confirming a re-signing.
+
+        Reads the loan inputs, and when a typed name belongs to a player who has
+        left the club (sold, or loan ended), asks the user to confirm re-signing
+        them under their existing record.
+
+        Args:
+            player_name (str): The entered or selected player name.
+            is_existing_player (bool): True when picked from the dropdown, which
+                only lists players currently at the club.
+
+        Returns:
+            tuple[bool, PlayerSigningPayload | None]: Whether to continue, and the
+            signing details to stage (None for a plain add or update).
+        """
+        signing: PlayerSigningPayload | None = None
+        if self.loan_in_var.get():
+            wage = safe_int_conversion(self.loan_wage_entry.get())
+            if wage is None or not 0 <= wage <= 100:
+                self.show_error(
+                    "Validation Error",
+                    "Enter the percentage of the player's wage the club pays "
+                    "(0-100) for the loan.",
+                )
+                return False, None
+            if is_existing_player:
+                self.show_error(
+                    "Validation Error",
+                    "Loan details only apply to a new player, or one who has left "
+                    "the club. Untick 'Joining on loan' to update this player.",
+                )
+                return False, None
+            signing = {
+                "kind": "loaned_in",
+                "loan_length_seasons": LOAN_LENGTH_CHOICES[self.loan_length_var.get()],
+                "loan_wage_percentage": wage,
+            }
+
+        club_status = (
+            None
+            if is_existing_player
+            else self.controller.get_player_club_status(player_name)
+        )
+        if club_status is None or club_status["status"] not in (
+            "sold",
+            "retired",
+            "loan_in_ended",
+        ):
+            return True, signing
+
+        when = club_status["left_on"]
+        when_text = f" on {when:%d/%m/%y}" if when else ""
+        left_texts = {
+            "sold": f"was sold{when_text}",
+            "retired": f"retired{when_text}",
+            "loan_in_ended": f"left the club{when_text} when their loan ended",
+        }
+        left_text = left_texts[club_status["status"]]
+        how_text = "on loan" if signing else "permanently"
+        confirmation = self.show_warning(
+            title="Re-sign Player?",
+            message=(
+                f"{player_name} {left_text}. Add them back {how_text}? "
+                "Their existing record, ratings and history are kept.\n\n"
+                "Players are identified by name. If this is a different player "
+                "with the same name, choose Cancel and give them a distinguishing "
+                "name (such as a middle name or 'Jr')."
+            ),
+            options=["Cancel", "Re-sign Player"],
+        )
+        if confirmation != "Re-sign Player":
+            # Drop any signing staged by an earlier attempt, so it cannot be saved.
+            self.controller.buffer_player_signing(None)
+            return False, None
+        if signing is None:
+            signing = {"kind": "signed"}
+        return True, signing
