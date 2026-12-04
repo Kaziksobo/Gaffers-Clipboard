@@ -11,6 +11,7 @@ from src.utils import (
     capitalize_competition_name,
     derive_season,
     form_score_to_colour,
+    max_days_after_latest_match,
     normalize_team_name,
     safe_float_conversion,
     safe_int_conversion,
@@ -302,3 +303,27 @@ def test_form_score_to_colour_blends_toward_positive_above_zero() -> None:
 def test_form_score_to_colour_blends_toward_negative_below_zero() -> None:
     """A negative score blends from amber toward red, not through green."""
     assert form_score_to_colour(-0.5, _RED, _AMBER, _GREEN) == "#ff8c26"
+
+
+# ---------------------------------------------------------------------------
+# max_days_after_latest_match
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("reference", "new_date", "expected"),
+    [
+        # Same season: tight limit (the 66-day Sep -> Nov gap must exceed it)
+        (dt.datetime(2027, 9, 18), dt.datetime(2027, 11, 23), 30),
+        (dt.datetime(2027, 1, 10), dt.datetime(2027, 5, 1), 30),
+        # Next season: off-season allowance
+        (dt.datetime(2027, 5, 23), dt.datetime(2027, 8, 14), 120),
+        # Season boundary: 30 June and 1 July are different seasons
+        (dt.datetime(2027, 6, 30), dt.datetime(2027, 7, 1), 120),
+    ],
+)
+def test_max_days_after_latest_match(
+    reference: dt.datetime, new_date: dt.datetime, expected: int
+) -> None:
+    """The allowance is tight within a season and wider across seasons."""
+    assert max_days_after_latest_match(reference, new_date) == expected

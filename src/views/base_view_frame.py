@@ -53,7 +53,12 @@ from src.schemas import (
     CareerMetadata,
     PositionType,
 )
-from src.utils import parse_in_game_date_string
+from src.utils import (
+    MATCH_CROSS_SEASON_MAX_DAYS_AFTER,
+    MATCH_SAME_SEASON_MAX_DAYS_AFTER,
+    max_days_after_latest_match,
+    parse_in_game_date_string,
+)
 from src.views.widgets.custom_alert import CustomAlert
 
 logger = logging.getLogger(__name__)
@@ -67,16 +72,18 @@ logger = logging.getLogger(__name__)
 # and `_check_suspension_date_floor` for those checks instead).
 type DateReferenceKind = Literal["match", "attribute", "financial", "sell"]
 
-MATCH_DATE_MAX_DAYS_AFTER = 120
 SNAPSHOT_DATE_MAX_DAYS_AFTER = 365
 
 _VALID_POSITIONS: frozenset[str] = frozenset(get_args(PositionType))
 
+# Match and sell dates are checked against the latest match with a season-aware
+# allowance (see `max_days_after_latest_match`); the cross-season value here is
+# only the default before that refinement.
 _REFERENCE_TOLERANCE_DAYS: dict[DateReferenceKind, int] = {
-    "match": MATCH_DATE_MAX_DAYS_AFTER,
+    "match": MATCH_CROSS_SEASON_MAX_DAYS_AFTER,
     "attribute": SNAPSHOT_DATE_MAX_DAYS_AFTER,
     "financial": SNAPSHOT_DATE_MAX_DAYS_AFTER,
-    "sell": MATCH_DATE_MAX_DAYS_AFTER,
+    "sell": MATCH_CROSS_SEASON_MAX_DAYS_AFTER,
 }
 
 
@@ -1168,6 +1175,11 @@ class BaseViewFrame(ctk.CTkFrame):
             return True
 
         max_days = _REFERENCE_TOLERANCE_DAYS[reference_kind]
+        season_note = ""
+        if reference_kind in ("match", "sell"):
+            max_days = max_days_after_latest_match(reference, parsed)
+            if max_days == MATCH_SAME_SEASON_MAX_DAYS_AFTER:
+                season_note = " in the same season"
         if (parsed - reference).days <= max_days:
             return True
 
@@ -1177,7 +1189,7 @@ class BaseViewFrame(ctk.CTkFrame):
             title="Unusual In-Game Date",
             message=(
                 f"The date you entered ({date_str}) is more than {max_days} days "
-                f"after {label} ({reference.strftime('%d/%m/%y')}).\n\n"
+                f"after {label}{season_note} ({reference.strftime('%d/%m/%y')}).\n\n"
                 "Did you mean to enter a different date?"
             ),
         )

@@ -182,6 +182,29 @@ def season_start_year(date: datetime) -> int:
     return date.year if date.month >= 7 else date.year - 1
 
 
+MATCH_SAME_SEASON_MAX_DAYS_AFTER = 30
+MATCH_CROSS_SEASON_MAX_DAYS_AFTER = 120
+
+
+def max_days_after_latest_match(reference: datetime, new_date: datetime) -> int:
+    """Return how many days after the latest match a new date may fall unwarned.
+
+    Within one season matches are close together, so the allowance is tight.
+    When the new date is in a later season the gap can include the off-season,
+    so the allowance is wider.
+
+    Args:
+        reference (datetime): The latest recorded match date.
+        new_date (datetime): The date being entered.
+
+    Returns:
+        int: The maximum plausible gap in days.
+    """
+    if season_start_year(new_date) == season_start_year(reference):
+        return MATCH_SAME_SEASON_MAX_DAYS_AFTER
+    return MATCH_CROSS_SEASON_MAX_DAYS_AFTER
+
+
 def loan_end_date(
     start: datetime, length_seasons: float, *, loan_in: bool = False
 ) -> datetime:
