@@ -58,8 +58,8 @@ def test_non_ocr_player_lifecycle_persists_across_reload(
         },
     )
 
-    loaded_data_manager.loan_out_player("Giorgi Mamardashvili")
-    loaded_data_manager.return_loan_player("Giorgi Mamardashvili")
+    loaded_data_manager.loan_out_player("Giorgi Mamardashvili", "13/08/24", 1, 50)
+    loaded_data_manager.return_loan_player("Giorgi Mamardashvili", "14/08/24")
     loaded_data_manager.sell_player("Giorgi Mamardashvili", "15/08/24")
 
     reloaded = DataManager(project_root=tmp_path)
@@ -98,7 +98,7 @@ def test_selling_player_clears_loaned_flag(loaded_data_manager: DataManager) -> 
         is_gk=True,
     )
 
-    loaded_data_manager.loan_out_player("Giorgi Mamardashvili")
+    loaded_data_manager.loan_out_player("Giorgi Mamardashvili", "10/08/24", 1, 50)
     player = loaded_data_manager.find_player_by_name("Giorgi Mamardashvili")
     assert player is not None
     assert player.loaned is True

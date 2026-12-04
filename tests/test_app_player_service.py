@@ -32,6 +32,7 @@ def _mock_player(
     p = MagicMock()
     p.name = name
     p.sold = sold
+    p.is_active_at_club = not sold
     p.loaned = loaned
     p.is_goalkeeper = is_gk
     return p
@@ -54,6 +55,7 @@ def test_save_player_delegates_to_data_manager(
         position="RW",
         in_game_date="01/08/24",
         is_gk=False,
+        signing=None,
     )
 
 
@@ -283,7 +285,7 @@ def test_sell_player_wraps_backend_error(
 def test_loan_out_player_rejects_blank_name(player_service: PlayerService) -> None:
     """loan_out_player raises IncompleteDataError when player name is blank."""
     with pytest.raises(IncompleteDataError, match="No player selected"):
-        player_service.loan_out_player("  ")
+        player_service.loan_out_player("  ", "01/08/24", 1, 50)
 
 
 def test_loan_out_player_delegates(
@@ -291,9 +293,9 @@ def test_loan_out_player_delegates(
     mock_dm: MagicMock,
 ) -> None:
     """loan_out_player delegates to DataManager with the player name."""
-    player_service.loan_out_player("Saka")
+    player_service.loan_out_player("Saka", "01/08/24", 1, 50)
 
-    mock_dm.loan_out_player.assert_called_once_with("Saka")
+    mock_dm.loan_out_player.assert_called_once_with("Saka", "01/08/24", 1, 50)
 
 
 def test_loan_out_player_wraps_backend_error(
@@ -304,7 +306,7 @@ def test_loan_out_player_wraps_backend_error(
     mock_dm.loan_out_player.side_effect = RuntimeError("network error")
 
     with pytest.raises(DataPersistenceError, match="Failed to loan out player"):
-        player_service.loan_out_player("Saka")
+        player_service.loan_out_player("Saka", "01/08/24", 1, 50)
 
 
 # ---------------------------------------------------------------------------
@@ -315,7 +317,7 @@ def test_loan_out_player_wraps_backend_error(
 def test_return_loan_player_rejects_blank_name(player_service: PlayerService) -> None:
     """return_loan_player raises IncompleteDataError when player name is blank."""
     with pytest.raises(IncompleteDataError, match="No player selected"):
-        player_service.return_loan_player("")
+        player_service.return_loan_player("", "01/08/24")
 
 
 def test_return_loan_player_delegates(
@@ -323,9 +325,9 @@ def test_return_loan_player_delegates(
     mock_dm: MagicMock,
 ) -> None:
     """return_loan_player delegates to DataManager with the player name."""
-    player_service.return_loan_player("Saka")
+    player_service.return_loan_player("Saka", "01/08/24")
 
-    mock_dm.return_loan_player.assert_called_once_with("Saka")
+    mock_dm.return_loan_player.assert_called_once_with("Saka", "01/08/24")
 
 
 def test_return_loan_player_wraps_backend_error(
@@ -336,7 +338,7 @@ def test_return_loan_player_wraps_backend_error(
     mock_dm.return_loan_player.side_effect = RuntimeError("network error")
 
     with pytest.raises(DataPersistenceError, match="Failed to return player from loan"):
-        player_service.return_loan_player("Saka")
+        player_service.return_loan_player("Saka", "01/08/24")
 
 
 # ---------------------------------------------------------------------------
@@ -503,3 +505,60 @@ def test_get_player_bio_returns_populated_bio_dict(
         "country": "England",
         "positions": ["RW", "LW"],
     }
+
+
+# ---------------------------------------------------------------------------
+# loan out / return / end loan / buy: date is required
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        "loan_out_player",
+        "return_loan_player",
+        "end_loan_in_player",
+        "buy_loaned_player",
+    ],
+)
+def test_movement_actions_reject_blank_date(
+    player_service: PlayerService, method: str
+) -> None:
+    """Every dated transfer action raises IncompleteDataError without a date."""
+    args = ("Saka", "  ", 1, 50) if method == "loan_out_player" else ("Saka", "  ")
+    with pytest.raises(IncompleteDataError):
+        getattr(player_service, method)(*args)
+
+
+@pytest.mark.parametrize(
+    ("method", "dm_method"),
+    [
+        ("end_loan_in_player", "end_loan_in_player"),
+        ("buy_loaned_player", "buy_loaned_player"),
+    ],
+)
+def test_loan_in_actions_delegate_and_wrap_errors(
+    player_service: PlayerService,
+    mock_dm: MagicMock,
+    method: str,
+    dm_method: str,
+) -> None:
+    """End-loan and buy delegate to DataManager and wrap its failures."""
+    getattr(player_service, method)("Saka", "01/08/24")
+    getattr(mock_dm, dm_method).assert_called_once_with("Saka", "01/08/24")
+
+    getattr(mock_dm, dm_method).side_effect = ValueError("not on loan")
+    with pytest.raises(DataPersistenceError):
+        getattr(player_service, method)("Saka", "01/08/24")
+
+
+def test_get_all_player_names_excludes_players_who_left_for_any_reason(
+    player_service: PlayerService,
+    mock_dm: MagicMock,
+) -> None:
+    """Players whose loan ended (not sold) are also hidden from the squad list."""
+    gone = _mock_player("Ended Loan")
+    gone.is_active_at_club = False
+    mock_dm.players = [_mock_player("Active Player"), gone]
+
+    assert player_service.get_all_player_names() == ["Active Player"]

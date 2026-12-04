@@ -182,6 +182,35 @@ def season_start_year(date: datetime) -> int:
     return date.year if date.month >= 7 else date.year - 1
 
 
+def loan_end_date(
+    start: datetime, length_seasons: float, *, loan_in: bool = False
+) -> datetime:
+    """Return the date a loan ends, from its start date and length in seasons.
+
+    The loan is measured from the start of the transfer window it began in: the
+    latest of 1 July / 1 January on or before the start date. A season is a
+    year, so 0.5, 1 and 2 seasons add 6, 12 and 24 months to that anchor.
+    E.g. a summer loan starting 15/08/24 for 1 season ends 01/07/25, and for 0.5
+    seasons ends 01/01/25. A January loan for 0.5 seasons ends 01/07 that year.
+
+    A loan *in* that ends in the summer ends on 02/07 rather than 01/07; every
+    other end date is the 1st of the month.
+
+    Args:
+        start (datetime): In-game date the loan began.
+        length_seasons (float): Agreed length: 0.5, 1 or 2 seasons.
+        loan_in (bool): True for a loan into the club (see above).
+
+    Returns:
+        datetime: Midnight on the date the loan ends.
+    """
+    anchor_month = 1 if start.month < 7 else 7
+    end_index = start.year * 12 + (anchor_month - 1) + round(length_seasons * 12)
+    year, month_zero_based = divmod(end_index, 12)
+    month = month_zero_based + 1
+    return datetime(year, month, 2 if loan_in and month == 7 else 1)
+
+
 def safe_float_conversion(value: str | int | float | None) -> float | None:
     """Safely converts a value to a float, returning None if conversion fails.
 

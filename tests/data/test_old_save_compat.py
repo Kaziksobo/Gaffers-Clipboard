@@ -63,9 +63,11 @@ def test_old_save_accepts_a_suspension_and_changes_nothing_else(
     target = manager.players[0]
     others_before = [p.model_dump() for p in manager.players if p.id != target.id]
 
+    # Dated before any career begins: a later date would (correctly) also end
+    # every loan whose scheduled end has passed, which changes other players.
     manager.add_suspension_record(
         target.name,
-        {"in_game_date": "01/01/40", "reason": "Red Card", "matches_out": 3},
+        {"in_game_date": "01/01/20", "reason": "Red Card", "matches_out": 3},
     )
 
     reloaded = DataManager(project_root=manager.project_root)

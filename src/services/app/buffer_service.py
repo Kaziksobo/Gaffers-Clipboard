@@ -32,6 +32,7 @@ from src.contracts.backend import (
     PlayerAttributesBuffer,
     PlayerPerformanceBuffer,
     PlayerPerformancePayload,
+    PlayerSigningPayload,
     RawValue,
 )
 from src.exceptions import (
@@ -60,6 +61,7 @@ class BufferService:
         overview data, and per-player performance records.
         """
         self._player_attributes_buffer: PlayerAttributesBuffer = {}
+        self._player_signing: PlayerSigningPayload | None = None
         self._match_overview_buffer: MatchOverviewPayload = {}
         self._player_performances_buffer: PlayerPerformanceBuffer = []
 
@@ -71,6 +73,7 @@ class BufferService:
         """
         logger.info("Clearing session buffers.")
         self._player_attributes_buffer = {}
+        self._player_signing = None
         self._match_overview_buffer = {}
         self._player_performances_buffer = []
 
@@ -125,6 +128,18 @@ class BufferService:
             self._player_attributes_buffer["outfield_attr_1"] = data
         else:
             self._player_attributes_buffer["outfield_attr_2"] = data
+
+    def buffer_player_signing(self, signing: PlayerSigningPayload | None) -> None:
+        """Stage how the buffered player joins the club (re-signing or loan-in).
+
+        Cleared with the player buffer. None means a plain save, which is only
+        valid for a new player or an update to a player already at the club.
+
+        Args:
+            signing (PlayerSigningPayload | None): Confirmed signing details.
+        """
+        logger.info("Buffering player signing: %s", signing and signing["kind"])
+        self._player_signing = signing
 
     def get_buffered_player(self) -> BufferedPlayer:
         """
@@ -181,6 +196,7 @@ class BufferService:
                 position=position,
                 in_game_date=in_game_date,
                 is_goalkeeper=is_gk,
+                signing=self._player_signing,
             )
 
         except IncompleteDataError:
@@ -203,6 +219,7 @@ class BufferService:
         """
         logger.info("Resetting player attributes buffer for new entry.")
         self._player_attributes_buffer = {}
+        self._player_signing = None
 
     # ----------------- Match Buffering Methods -----------------
 

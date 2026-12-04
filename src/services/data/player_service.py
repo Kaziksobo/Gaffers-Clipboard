@@ -6,7 +6,7 @@ player update flow. It intentionally performs no filesystem I/O.
 
 import logging
 from datetime import datetime
-from typing import Literal, cast, get_args
+from typing import cast, get_args
 
 from pydantic import ValidationError
 
@@ -17,14 +17,17 @@ from src.contracts.backend import (
     JsonValue,
     PlayerAttributePayload,
     PlayerCoreFields,
+    PlayerSigningPayload,
     SuspensionDataPayload,
 )
 from src.schemas import (
     FinancialSnapshot,
     GKAttributeSnapshot,
     InjuryRecord,
+    MovementKind,
     OutfieldAttributeSnapshot,
     Player,
+    PlayerMovement,
     PositionType,
     SuspensionRecord,
 )
@@ -239,6 +242,7 @@ class PlayerService:
         core_fields: PlayerCoreFields,
         position: PositionType | None,
         attributes_snapshot: AttributeSnapshot,
+        initial_movement: PlayerMovement,
     ) -> Player:
         """Create a new Player instance from core fields, pos and an attribute snapshot.
 
@@ -256,6 +260,8 @@ class PlayerService:
             position (PositionType | None): The position of the new player.
             attributes_snapshot (AttributeSnapshot): The initial attribute snapshot
                                                      for the new player.
+            initial_movement (PlayerMovement): The signing or loan-in that starts
+                                               the player's movement history.
 
         Raises:
             ValueError: If any critical information for the new player is
@@ -298,9 +304,7 @@ class PlayerService:
             financial_history=[],
             injury_history=[],
             suspension_history=[],
-            sold=False,
-            date_sold=None,
-            loaned=False,
+            movement_history=[initial_movement],
         )
 
     # ----------------- Existing Player Guards -----------------
@@ -404,38 +408,187 @@ class PlayerService:
 
     # ----------------- Status Transitions -----------------
 
-    def apply_player_status(
+    def build_movement(
+        self,
+        *,
+        kind: MovementKind,
+        in_game_date: str | None,
+        signing: PlayerSigningPayload | None = None,
+        loan_length_seasons: float | None = None,
+        loan_wage_percentage: int | None = None,
+    ) -> PlayerMovement:
+        """Build a validated movement record.
+
+        Args:
+            kind (MovementKind): The kind of movement.
+            in_game_date (str | None): UI-format or ISO in-game date; required.
+            signing (PlayerSigningPayload | None): Loan terms input, only used
+                for `loaned_in` movements.
+            loan_length_seasons (float | None): Length of the loan, required
+                for `loaned_out` movements.
+            loan_wage_percentage (int | None): Share of the player's wage the
+                other club pays, required for `loaned_out` movements.
+
+        Raises:
+            ValueError: If the date is missing/invalid or loan terms are invalid.
+        """
+        if not in_game_date or not in_game_date.strip():
+            message = f"An in-game date is required for '{kind}'."
+            logger.error(message)
+            raise ValueError(message)
+
+        payload: dict[str, object] = {
+            "kind": kind,
+            "in_game_date": in_game_date,
+            "datetime": datetime.now(),
+        }
+        if kind == "loaned_in":
+            if signing is None:
+                raise ValueError("Loan length and wage percentage are required.")
+            payload["loan_terms"] = {
+                "length_seasons": signing.get("loan_length_seasons"),
+                "wage_percentage": signing.get("loan_wage_percentage"),
+            }
+        elif kind == "loaned_out":
+            if loan_length_seasons is None or loan_wage_percentage is None:
+                raise ValueError(
+                    "A loan length and wage percentage are required to loan a "
+                    "player out."
+                )
+            payload["loan_terms"] = {
+                "length_seasons": loan_length_seasons,
+                "wage_percentage": loan_wage_percentage,
+            }
+
+        try:
+            return PlayerMovement.model_validate(payload)
+        except ValidationError as e:
+            logger.error("Invalid '%s' movement: %s", kind, e)
+            raise ValueError(f"Invalid {kind.replace('_', ' ')} details: {e}") from e
+
+    def apply_movement(
         self,
         *,
         existing_player: Player,
-        status_key: Literal["sold", "loaned"],
-        status_value: bool,
-        in_game_date: str | None = None,
+        movement: PlayerMovement,
     ) -> None:
-        """Apply sold/loaned status transitions to an existing player.
+        """Append a movement to an existing player after checking it makes sense.
+
+        `sold`, `date_sold` and `loaned` follow from the new history.
 
         Raises:
-            ValueError: If sold status requires a missing/invalid in-game date.
+            ValueError: If the movement is not possible from the player's
+                current status (e.g. selling a player who has already left).
         """
-        if status_key == "sold" and status_value:
-            if not in_game_date:
-                message = "In-game date is required when marking a player as sold."
-                logger.error(message)
-                raise ValueError(message)
+        self._require_valid_transition(existing_player, movement.kind)
+        self._require_chronological(existing_player, movement)
+        existing_player.movement_history = [
+            *existing_player.movement_history,
+            movement,
+        ]
 
-            try:
-                parsed_date_sold = Player.parse_sold_date(in_game_date)
-            except ValueError as e:
-                logger.error("Invalid in-game date for sold player: %s", e)
-                raise ValueError("Invalid in-game date format for sold player.") from e
+    def find_expired_loans(
+        self,
+        *,
+        players: list[Player],
+        as_of: datetime,
+        exclude_names: set[str],
+    ) -> list[tuple[Player, PlayerMovement]]:
+        """Pick players whose loan has run out, with the movement that ends it.
 
-            if parsed_date_sold is None:
-                raise ValueError("Sold player status requires a valid in-game date.")
+        A loan has run out when its scheduled end is on or before `as_of`. The
+        ending movement is dated at the scheduled end, not at `as_of`, and is
+        marked automatic: a loan out is returned, a loan in is ended. Loans with
+        no recorded length (recorded before durations existed) are never picked.
 
-            existing_player.date_sold = parsed_date_sold
-            existing_player.loaned = False
+        Args:
+            players (list[Player]): Players to check.
+            as_of (datetime): In-game date of the update that triggered the check.
+            exclude_names (set[str]): Names (any case) to skip, e.g. the player
+                the triggering update is about.
 
-        if status_key == "sold":
-            existing_player.sold = status_value
-        else:
-            existing_player.loaned = status_value
+        Returns:
+            list[tuple[Player, PlayerMovement]]: Each expired player and the
+            movement to apply to them.
+        """
+        excluded = {name.strip().lower() for name in exclude_names}
+        expired: list[tuple[Player, PlayerMovement]] = []
+        for player in players:
+            end = player.scheduled_loan_end
+            if end is None or end > as_of or player.name.strip().lower() in excluded:
+                continue
+            kind: MovementKind = (
+                "loan_in_ended" if player.is_loaned_in else "loan_return"
+            )
+            expired.append(
+                (
+                    player,
+                    PlayerMovement(
+                        kind=kind,
+                        in_game_date=end,
+                        automatic=True,
+                        datetime=datetime.now(),
+                    ),
+                )
+            )
+        return expired
+
+    @staticmethod
+    def _require_chronological(player: Player, movement: PlayerMovement) -> None:
+        """Raise ValueError if a movement is dated before the player's last one.
+
+        Movements without a date (loan-outs recorded before dates existed) are
+        ignored when finding the latest.
+        """
+        if movement.in_game_date is None:
+            return
+        latest = max(
+            (m.in_game_date for m in player.movement_history if m.in_game_date),
+            default=None,
+        )
+        if latest is not None and movement.in_game_date < latest:
+            message = (
+                f"Cannot record '{movement.kind}' for {player.name} on "
+                f"{movement.in_game_date:%d/%m/%y}: it is before their last recorded "
+                f"movement ({latest:%d/%m/%y})."
+            )
+            logger.warning(message)
+            raise ValueError(message)
+
+    @staticmethod
+    def _require_valid_transition(player: Player, kind: MovementKind) -> None:
+        """Raise ValueError if `kind` is not possible for the player's status."""
+        at_club = player.is_active_at_club
+        rules: dict[MovementKind, tuple[bool, str]] = {
+            "sold": (
+                at_club and not player.is_loaned_in,
+                "only players currently owned by the club can be sold",
+            ),
+            "retired": (
+                at_club and not player.is_loaned_in and not player.loaned,
+                "only owned players who are not out on loan can retire",
+            ),
+            "loaned_out": (
+                at_club and not player.is_loaned_in and not player.loaned,
+                "only owned players who are not already out on loan can be loaned out",
+            ),
+            "loan_return": (
+                at_club and player.loaned,
+                "the player is not currently loaned out",
+            ),
+            "loan_in_ended": (
+                player.is_loaned_in,
+                "the player is not currently on loan to the club",
+            ),
+            "loan_bought": (
+                player.is_loaned_in,
+                "the player is not currently on loan to the club",
+            ),
+            "signed": (not at_club, "the player is already at the club"),
+            "loaned_in": (not at_club, "the player is already at the club"),
+        }
+        allowed, reason = rules[kind]
+        if not allowed:
+            message = f"Cannot record '{kind}' for {player.name}: {reason}."
+            logger.warning(message)
+            raise ValueError(message)

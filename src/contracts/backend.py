@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Literal, NotRequired, Protocol, TypedDict
 
@@ -75,6 +76,34 @@ class PlayerBioDict(TypedDict):
     weight: int
     country: str
     positions: list[PositionType]
+
+
+class PlayerSigningPayload(TypedDict):
+    """How a player (re)joins the club, staged alongside their attributes.
+
+    `kind` is "signed" for a permanent signing or re-signing, and "loaned_in"
+    for a loan from another club, which also needs the loan terms.
+    """
+
+    kind: Literal["signed", "loaned_in"]
+    loan_length_seasons: NotRequired[float]
+    loan_wage_percentage: NotRequired[int]
+
+
+class PlayerClubStatus(TypedDict):
+    """Where a player stands with the club, for the transfer and re-sign screens.
+
+    `status` is "owned" (a permanent player at the club), "loaned_out" (on loan
+    at another club), "loaned_in" (at the club on loan), or, for players who
+    have left, "sold", "retired" or "loan_in_ended". `loan_end_date` is when the current
+    loan is due to end, when known. `left_on` is when a departed player left.
+    """
+
+    status: Literal[
+        "owned", "loaned_out", "loaned_in", "sold", "retired", "loan_in_ended"
+    ]
+    loan_end_date: datetime | None
+    left_on: datetime | None
 
 
 class PlayerAttributesBuffer(TypedDict, total=False):
@@ -260,6 +289,7 @@ class BufferedPlayer:
     position: str
     in_game_date: str
     is_goalkeeper: bool
+    signing: PlayerSigningPayload | None = None
 
 
 @dataclass(frozen=True, slots=True)

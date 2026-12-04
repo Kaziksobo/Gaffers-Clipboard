@@ -22,6 +22,7 @@ and error-boundary behavior for player workflows.
 """
 
 import logging
+from collections.abc import Callable
 from datetime import datetime
 
 from src.contracts.backend import (
@@ -29,11 +30,14 @@ from src.contracts.backend import (
     InjuryDataPayload,
     PlayerAttributePayload,
     PlayerBioDict,
+    PlayerClubStatus,
+    PlayerSigningPayload,
     SuspensionDataPayload,
 )
 from src.data_manager import DataManager
 from src.exceptions import DataPersistenceError, IncompleteDataError
 from src.schemas import PositionType
+from src.utils import parse_in_game_date_string
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +66,7 @@ class PlayerService:
         position: PositionType | None,
         in_game_date: str,
         is_gk: bool = False,
+        signing: PlayerSigningPayload | None = None,
     ) -> None:
         """Persist core player data and attributes for the active career.
 
@@ -78,6 +83,8 @@ class PlayerService:
                 attributes (e.g., season or match date).
             is_gk (bool, optional): Whether the player should be treated as a
                 goalkeeper for attribute grouping and filters. Defaults to False.
+            signing (PlayerSigningPayload | None, optional): Confirmed re-signing or
+                loan-in details. Required to save a player who has left the club.
 
         Raises:
             IncompleteDataError: If the DataManager detects missing or invalid
@@ -91,6 +98,7 @@ class PlayerService:
                 position=position,
                 in_game_date=in_game_date,
                 is_gk=is_gk,
+                signing=signing,
             )
         except IncompleteDataError:
             logger.error("Incomplete data provided for player '%s'", player_name)
@@ -264,9 +272,6 @@ class PlayerService:
     def sell_player(self, player_name: str, in_game_date: str) -> None:
         """Record the sale of a player on a specific in-game date.
 
-        Validates basic context, forwards the sale request to the DataManager, and
-        converts backend failures into a UI-friendly persistence error.
-
         Args:
             player_name (str): Name of the player being marked as sold.
             in_game_date (str): In-game date when the sale occurs.
@@ -275,85 +280,189 @@ class PlayerService:
             IncompleteDataError: If player name or in-game date is missing/blank.
             DataPersistenceError: If DataManager fails to record the sale.
         """
-        if not player_name or not player_name.strip():
-            logger.error("Sell action aborted: No player name provided.")
-            raise IncompleteDataError("Cannot sell: No player selected.")
+        self._route_movement(
+            "sell player", self._data_manager.sell_player, player_name, in_game_date
+        )
 
-        if not in_game_date or not in_game_date.strip():
-            logger.error("Sell action aborted: No in-game date provided.")
-            raise IncompleteDataError("Cannot sell: In-game date is required.")
+    def retire_player(self, player_name: str, in_game_date: str) -> None:
+        """Record a player retiring on a specific in-game date.
 
-        logger.info("Routing sell request for player: %s", player_name)
-        try:
-            self._data_manager.sell_player(player_name, in_game_date)
-        except Exception as e:
-            logger.error(
-                "Failed to sell player '%s': %s",
-                player_name,
-                e,
-                exc_info=True,
-            )
-            raise DataPersistenceError(f"Failed to sell player: {e}") from e
+        Args:
+            player_name (str): Name of the player who is retiring.
+            in_game_date (str): In-game date of the retirement.
 
-    def loan_out_player(self, player_name: str) -> None:
-        """Mark a player as loaned out for the current career context.
+        Raises:
+            IncompleteDataError: If player name or in-game date is missing/blank.
+            DataPersistenceError: If DataManager fails to record the retirement.
+        """
+        self._route_movement(
+            "retire player",
+            self._data_manager.retire_player,
+            player_name,
+            in_game_date,
+        )
 
-        Performs basic validation, forwards the loan-out request to the DataManager,
-        and wraps backend errors so the UI receives a consistent failure signal.
+    def loan_out_player(
+        self,
+        player_name: str,
+        in_game_date: str,
+        length_seasons: float,
+        wage_percentage: int,
+    ) -> None:
+        """Record a player being loaned out on a specific in-game date.
 
         Args:
             player_name (str): Name of the player being sent out on loan.
+            in_game_date (str): In-game date when the loan begins.
+            length_seasons (float): Agreed loan length: 0.5, 1 or 2 seasons.
+            wage_percentage (int): Share (0-100) of the wage the other club pays.
 
         Raises:
-            IncompleteDataError: If no player name is provided or it is blank.
-            DataPersistenceError: If the underlying DataManager cannot update the
-                player's loan status.
+            IncompleteDataError: If player name or in-game date is missing/blank.
+            DataPersistenceError: If the DataManager cannot record the loan.
         """
-        if not player_name or not player_name.strip():
-            logger.error("Loan out action aborted: No player name provided.")
-            raise IncompleteDataError("Cannot loan out: No player selected.")
+        self._route_movement(
+            "loan out player",
+            lambda name, date: self._data_manager.loan_out_player(
+                name, date, length_seasons, wage_percentage
+            ),
+            player_name,
+            in_game_date,
+        )
 
-        logger.info("Routing loan out request for player: %s", player_name)
-        try:
-            self._data_manager.loan_out_player(player_name)
-        except Exception as e:
-            logger.error(
-                "Failed to loan out player '%s': %s",
-                player_name,
-                e,
-                exc_info=True,
-            )
-            raise DataPersistenceError(f"Failed to loan out player: {e}") from e
-
-    def return_loan_player(self, player_name: str) -> None:
-        """Mark a loaned player as returned to the parent club.
-
-        Validates the provided player name, delegates the return operation to
-        the DataManager, and wraps backend failures for consistent UI handling.
+    def return_loan_player(self, player_name: str, in_game_date: str) -> None:
+        """Record a loaned-out player returning on a specific in-game date.
 
         Args:
             player_name (str): Name of the player being returned from loan.
+            in_game_date (str): In-game date when the player returns.
 
         Raises:
-            IncompleteDataError: If the player name is missing or blank.
-            DataPersistenceError: If the underlying DataManager fails to update
-                the player's loan status.
+            IncompleteDataError: If player name or in-game date is missing/blank.
+            DataPersistenceError: If the DataManager cannot record the return.
         """
-        if not player_name or not player_name.strip():
-            logger.error("Return loan action aborted: No player name provided.")
-            raise IncompleteDataError("Cannot return from loan: No player selected.")
+        self._route_movement(
+            "return player from loan",
+            self._data_manager.return_loan_player,
+            player_name,
+            in_game_date,
+        )
 
-        logger.info("Routing return from loan request for player: %s", player_name)
+    def end_loan_in_player(self, player_name: str, in_game_date: str) -> None:
+        """Record a loan-in ending, with the player going back to their club.
+
+        Args:
+            player_name (str): Name of the player whose loan is ending.
+            in_game_date (str): In-game date when the loan ends.
+
+        Raises:
+            IncompleteDataError: If player name or in-game date is missing/blank.
+            DataPersistenceError: If the DataManager cannot record the end of loan.
+        """
+        self._route_movement(
+            "end player's loan",
+            self._data_manager.end_loan_in_player,
+            player_name,
+            in_game_date,
+        )
+
+    def buy_loaned_player(self, player_name: str, in_game_date: str) -> None:
+        """Record the permanent purchase of a player currently on loan to the club.
+
+        Args:
+            player_name (str): Name of the loaned-in player being bought.
+            in_game_date (str): In-game date of the purchase.
+
+        Raises:
+            IncompleteDataError: If player name or in-game date is missing/blank.
+            DataPersistenceError: If the DataManager cannot record the purchase.
+        """
+        self._route_movement(
+            "buy loaned player",
+            self._data_manager.buy_loaned_player,
+            player_name,
+            in_game_date,
+        )
+
+    def _route_movement(
+        self,
+        action: str,
+        record: Callable[[str, str], None],
+        player_name: str,
+        in_game_date: str,
+    ) -> None:
+        """Validate context, run a DataManager movement call and wrap failures."""
+        if not player_name or not player_name.strip():
+            logger.error("%s action aborted: No player name provided.", action)
+            raise IncompleteDataError(f"Cannot {action}: No player selected.")
+
+        if not in_game_date or not in_game_date.strip():
+            logger.error("%s action aborted: No in-game date provided.", action)
+            raise IncompleteDataError(f"Cannot {action}: In-game date is required.")
+
+        logger.info("Routing request to %s: %s", action, player_name)
         try:
-            self._data_manager.return_loan_player(player_name)
+            record(player_name, in_game_date)
         except Exception as e:
-            logger.error(
-                "Failed to return player '%s' from loan: %s",
-                player_name,
-                e,
-                exc_info=True,
-            )
-            raise DataPersistenceError(f"Failed to return player from loan: {e}") from e
+            logger.error("Failed to %s '%s': %s", action, player_name, e, exc_info=True)
+            raise DataPersistenceError(f"Failed to {action}: {e}") from e
+
+    def get_club_status(self, name: str) -> PlayerClubStatus | None:
+        """Describe where a player stands with the club.
+
+        Used to choose which transfer actions to offer for the selected player,
+        and to prompt before re-signing a player who has left. Unknown names
+        return None.
+
+        Args:
+            name (str): Name of the player to look up.
+
+        Returns:
+            PlayerClubStatus | None: Status, scheduled loan end and departure date.
+        """
+        self._data_manager.refresh_players()
+        player = self._data_manager.find_player_by_name(name)
+        if player is None:
+            return None
+        status = player.club_status
+        left_on = (
+            player.date_sold
+            if status == "sold"
+            else player.date_left
+            if status in ("loan_in_ended", "retired")
+            else None
+        )
+        return {
+            "status": status,
+            "loan_end_date": player.scheduled_loan_end,
+            "left_on": left_on,
+        }
+
+    def check_early_loan_end(
+        self, player_name: str, in_game_date: str
+    ) -> datetime | None:
+        """Return the scheduled loan end when ending the loan on a date is early.
+
+        Args:
+            player_name (str): Name of the player whose loan would end.
+            in_game_date (str): In-game date the loan would end, UI or ISO format.
+
+        Returns:
+            datetime | None: The scheduled end if `in_game_date` is before it;
+            None if it is on or after it, the end is unknown, or the player or
+            date cannot be resolved.
+        """
+        player = self._data_manager.find_player_by_name(player_name)
+        if player is None:
+            return None
+        scheduled_end = player.scheduled_loan_end
+        if scheduled_end is None:
+            return None
+        try:
+            end_date = parse_in_game_date_string(in_game_date)
+        except ValueError:
+            return None
+        return scheduled_end if end_date < scheduled_end else None
 
     def get_all_player_names(
         self,
@@ -386,11 +495,11 @@ class PlayerService:
         if not self._data_manager.players:
             return []
 
-        # Filter out sold players
+        # Filter out players who have left the club (sold, or loan ended)
         active_players = [
             player
             for player in self._data_manager.players
-            if not player.sold and not (remove_on_loan and player.loaned)
+            if player.is_active_at_club and not (remove_on_loan and player.loaned)
         ]
 
         # Make sure only_outfield and only_gk can't both be true

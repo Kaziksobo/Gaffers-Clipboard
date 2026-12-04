@@ -14,8 +14,10 @@ from datetime import datetime
 
 import pytest
 
-from src.schemas import Player
+from src.schemas import Player, PlayerMovement
 from src.services.data.player_service import PlayerService
+
+_SIGNED = PlayerMovement(kind="signed", in_game_date="01/08/24")
 
 
 def _player(
@@ -316,6 +318,7 @@ def test_create_new_player_missing_data(data_player_service: PlayerService) -> N
             player_id=1,
             core_fields=MockCoreFields(),
             attributes_snapshot="mock_attributes_snapshot",
+            initial_movement=_SIGNED,
             position="LW",
         )
 
@@ -364,6 +367,7 @@ def test_create_new_player_rejects_blank_strings(
             player_id=1,
             core_fields=core_fields,
             attributes_snapshot="mock_attributes_snapshot",
+            initial_movement=_SIGNED,
             position=position,
         )
 
@@ -410,6 +414,7 @@ def test_create_new_player_rejects_unrecognized_position(
             player_id=1,
             core_fields=MockCoreFields(),
             attributes_snapshot="mock_attributes_snapshot",
+            initial_movement=_SIGNED,
             position="Striker",
         )
 

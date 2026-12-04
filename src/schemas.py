@@ -26,8 +26,9 @@ saving, and UI-driven service operations.
 """
 
 import datetime as dt
+import logging
 from abc import ABC
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 from pydantic import (
     BaseModel,
@@ -37,7 +38,13 @@ from pydantic import (
     model_validator,
 )
 
-from src.utils import capitalize_competition_name, parse_in_game_date_string
+from src.utils import (
+    capitalize_competition_name,
+    loan_end_date,
+    parse_in_game_date_string,
+)
+
+logger = logging.getLogger(__name__)
 
 # Enums and constants
 DifficultyLevel = Literal[
@@ -312,11 +319,190 @@ class SuspensionRecord(BaseModel):
         )
 
 
+MovementKind = Literal[
+    "signed",
+    "sold",
+    "retired",
+    "loaned_out",
+    "loan_return",
+    "loaned_in",
+    "loan_in_ended",
+    "loan_bought",
+]
+
+LOAN_LENGTH_SEASONS_OPTIONS: tuple[float, ...] = (0.5, 1.0, 2.0)
+LOAN_WAGE_PERCENTAGE_MIN = 0
+LOAN_WAGE_PERCENTAGE_MAX = 100
+
+
+class LoanTerms(BaseModel):
+    """Terms of a loan.
+
+    Records how long the loan was agreed for (in seasons) and the share of the
+    player's wage paid by the club the player is on loan *at*: the club itself
+    for a loan in, the other club for a loan out. `wage_percentage` is optional
+    in the schema only so a loan out saved without one still loads; new loans
+    always record it.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    length_seasons: float
+    wage_percentage: int | None = Field(
+        default=None, ge=LOAN_WAGE_PERCENTAGE_MIN, le=LOAN_WAGE_PERCENTAGE_MAX
+    )
+
+    @field_validator("length_seasons")
+    @classmethod
+    def validate_length_seasons(cls, value: float) -> float:
+        """Restrict loan length to the lengths the game offers."""
+        if value not in LOAN_LENGTH_SEASONS_OPTIONS:
+            options = ", ".join(str(option) for option in LOAN_LENGTH_SEASONS_OPTIONS)
+            raise ValueError(f"length_seasons must be one of {options}, got {value}")
+        return value
+
+
+class PlayerMovement(BaseModel):
+    """A dated change in a player's relationship with the club.
+
+    `in_game_date` is optional only because pre-history career data recorded a
+    loan-out without a date; every other kind of movement requires one.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: MovementKind
+    in_game_date: dt.datetime | None = None
+    loan_terms: LoanTerms | None = None
+    automatic: bool = Field(
+        default=False,
+        description="True when the app recorded this because a loan ran out",
+    )
+    datetime: dt.datetime | None = Field(
+        default=None, description="When the record was entered, if known"
+    )
+
+    @field_validator("in_game_date", mode="before")
+    @classmethod
+    def parse_in_game_date(cls, value: str | dt.datetime | None) -> dt.datetime | None:
+        """Convert string in dd/mm/yy, dd/mm/yyyy or ISO format to datetime object."""
+        if value is None:
+            return None
+        if isinstance(value, dt.datetime):
+            return value
+        if isinstance(value, str):
+            return parse_in_game_date_string(value)
+        raise ValueError(
+            f"in_game_date must be a string or datetime, got {type(value)}"
+        )
+
+    @model_validator(mode="after")
+    def validate_movement(self) -> "PlayerMovement":
+        """Check the date and loan terms each kind of movement needs."""
+        if self.in_game_date is None and (
+            self.kind != "loaned_out" or self.loan_terms is not None
+        ):
+            raise ValueError(f"in_game_date is required for '{self.kind}' movements")
+        terms = self.loan_terms
+        if self.kind == "loaned_in":
+            if terms is None or terms.wage_percentage is None:
+                raise ValueError(
+                    "loan length and wage percentage are required for 'loaned_in'"
+                )
+        elif self.kind != "loaned_out" and terms is not None:
+            raise ValueError(f"loan_terms are not valid for '{self.kind}' movements")
+        return self
+
+
+class _ClubStatus(BaseModel):
+    """Club status obtained by replaying a movement history."""
+
+    sold: bool = False
+    date_sold: dt.datetime | None = None
+    loaned_out: bool = False
+    loan_in_terms: LoanTerms | None = None
+    open_loan: PlayerMovement | None = None
+    date_left: dt.datetime | None = None
+    departed: bool = False
+    retired: bool = False
+
+
+def replay_movements(movements: list[PlayerMovement]) -> _ClubStatus:
+    """Replay movements in order to derive a player's current club status."""
+    status = _ClubStatus()
+    for move in movements:
+        match move.kind:
+            case "signed":
+                status = _ClubStatus()
+            case "sold":
+                status = _ClubStatus(
+                    sold=True,
+                    date_sold=move.in_game_date,
+                    departed=True,
+                )
+            case "retired":
+                status = _ClubStatus(
+                    departed=True, retired=True, date_left=move.in_game_date
+                )
+            case "loaned_out":
+                status.loaned_out = True
+                status.open_loan = move
+            case "loan_return":
+                status.loaned_out = False
+                status.open_loan = None
+            case "loaned_in":
+                status = _ClubStatus(loan_in_terms=move.loan_terms, open_loan=move)
+            case "loan_in_ended":
+                status = _ClubStatus(departed=True, date_left=move.in_game_date)
+            case "loan_bought":
+                status.loan_in_terms = None
+                status.open_loan = None
+    return status
+
+
+def _earliest_snapshot_date(snapshots: list[object]) -> dt.datetime | None:
+    """Return the earliest in-game date among raw or parsed attribute snapshots."""
+    dates: list[dt.datetime] = []
+    for snapshot in snapshots:
+        value = (
+            cast("dict[str, object]", snapshot).get("in_game_date")
+            if isinstance(snapshot, dict)
+            else getattr(snapshot, "in_game_date", None)
+        )
+        try:
+            if isinstance(value, str):
+                dates.append(parse_in_game_date_string(value))
+            elif isinstance(value, dt.datetime):
+                dates.append(value)
+        except ValueError:
+            continue  # the snapshot's own validation reports a bad date
+    return min(dates) if dates else None
+
+
+def _legacy_date_sold(value: object) -> dt.datetime:
+    """Parse a legacy `date_sold` value, which a sold player must have."""
+    if value is None:
+        raise ValueError("date_sold must be provided if player is sold")
+    if isinstance(value, dt.datetime):
+        return value
+    if isinstance(value, str):
+        return parse_in_game_date_string(value)
+    raise ValueError(f"date_sold must be a string or datetime, got {type(value)}")
+
+
 class Player(BaseModel):
     """Represent a player within a career save.
 
     Stores core biographical data, position information, and time-ordered
     histories of attributes, finances, and injuries.
+
+    `movement_history` is the only stored record of the player's club status
+    (signed, sold, loaned out and in). `sold`, `date_sold` and `loaned` are
+    derived from it. Career files written before the history existed carry
+    `sold` / `date_sold` / `loaned` keys instead: those are read once when the
+    player loads, turned into a history (a signing at the first attribute
+    snapshot, a sale at `date_sold`, an undated loan-out when `loaned`), and are
+    never written back.
     """
 
     id: int
@@ -346,37 +532,125 @@ class Player(BaseModel):
     injury_history: list[InjuryRecord] = Field(default_factory=list)
     suspension_history: list[SuspensionRecord] = Field(default_factory=list)
 
-    sold: bool = False
-    date_sold: dt.datetime | None = None
-    loaned: bool = False
+    movement_history: list[PlayerMovement] = Field(default_factory=list)
 
-    @model_validator(mode="after")
-    def validate_sold_date(self) -> "Player":
-        """Validate that a sold player has a corresponding sale date set.
+    @model_validator(mode="before")
+    @classmethod
+    def upgrade_legacy_status(cls, data: object) -> object:
+        """Fold the pre-history `sold` / `date_sold` / `loaned` keys into a history.
 
-        This enforces consistency between the player's sold status and the
-        presence of a sale date.
+        When no `movement_history` is given, one is built from what the old
+        record knew: a signing at the earliest attribute snapshot, a sale at
+        `date_sold` for a sold player, otherwise an undated loan-out when
+        `loaned` is set. When a history is given it wins and the legacy keys are
+        ignored. The legacy keys never reach the model, so they are never saved.
+
+        Raises:
+            ValueError: If `sold` is set without a usable `date_sold`.
         """
-        if self.sold and self.date_sold is None:
-            raise ValueError("date_sold must be provided if player is sold")
-        return self
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        sold = data.pop("sold", False)
+        date_sold = data.pop("date_sold", None)
+        loaned = data.pop("loaned", False)
+        if data.get("movement_history"):
+            return data
+
+        history: list[dict[str, object]] = []
+        first_seen = _earliest_snapshot_date(data.get("attribute_history") or [])
+        if first_seen is not None:
+            history.append({"kind": "signed", "in_game_date": first_seen})
+        if sold:
+            history.append(
+                {"kind": "sold", "in_game_date": _legacy_date_sold(date_sold)}
+            )
+        elif loaned:
+            history.append({"kind": "loaned_out"})
+        data["movement_history"] = history
+        return data
+
+    @property
+    def sold(self) -> bool:
+        """Whether the player has been sold."""
+        return replay_movements(self.movement_history).sold
+
+    @property
+    def date_sold(self) -> dt.datetime | None:
+        """In-game date the player was sold, or None."""
+        return replay_movements(self.movement_history).date_sold
+
+    @property
+    def loaned(self) -> bool:
+        """Whether the player is currently on loan at another club."""
+        return replay_movements(self.movement_history).loaned_out
+
+    @property
+    def is_active_at_club(self) -> bool:
+        """Whether the player is currently part of the club (sold or loan ended: no)."""
+        return not replay_movements(self.movement_history).departed
+
+    @property
+    def is_loaned_in(self) -> bool:
+        """Whether the player is currently at the club on a loan from another club."""
+        return replay_movements(self.movement_history).loan_in_terms is not None
+
+    @property
+    def current_loan_terms(self) -> LoanTerms | None:
+        """Terms of the current loan-in, or None when not loaned in."""
+        return replay_movements(self.movement_history).loan_in_terms
+
+    @property
+    def scheduled_loan_end(self) -> dt.datetime | None:
+        """When the current loan (in or out) is due to end, if that is known.
+
+        None when there is no open loan, or when it has no recorded length or
+        start date (a loan-out recorded before durations existed), in which case
+        it can only be ended manually.
+        """
+        loan = replay_movements(self.movement_history).open_loan
+        if loan is None or loan.loan_terms is None or loan.in_game_date is None:
+            return None
+        return loan_end_date(
+            loan.in_game_date,
+            loan.loan_terms.length_seasons,
+            loan_in=loan.kind == "loaned_in",
+        )
+
+    @property
+    def club_status(
+        self,
+    ) -> Literal[
+        "owned", "loaned_out", "loaned_in", "sold", "retired", "loan_in_ended"
+    ]:
+        """Where the player currently stands with the club."""
+        departure = self.departure_kind
+        if departure is not None:
+            return departure
+        status = replay_movements(self.movement_history)
+        if status.loan_in_terms is not None:
+            return "loaned_in"
+        return "loaned_out" if status.loaned_out else "owned"
+
+    @property
+    def date_left(self) -> dt.datetime | None:
+        """In-game date a loan-in ended or the player retired, or None."""
+        return replay_movements(self.movement_history).date_left
+
+    @property
+    def departure_kind(self) -> Literal["sold", "retired", "loan_in_ended"] | None:
+        """How the player left the club, or None while still at the club."""
+        status = replay_movements(self.movement_history)
+        if not status.departed:
+            return None
+        if status.sold:
+            return "sold"
+        return "retired" if status.retired else "loan_in_ended"
 
     @property
     def is_goalkeeper(self) -> bool:
         """Determines if the player is a goalkeeper based on their positions list."""
         return "GK" in self.positions
-
-    @field_validator("date_sold", mode="before")
-    @classmethod
-    def parse_sold_date(cls, value: str | dt.datetime | None) -> dt.datetime | None:
-        """Convert string in dd/mm/yy, dd/mm/yyyy or ISO format to datetime object."""
-        if value is None:
-            return None
-        if isinstance(value, dt.datetime):
-            return value
-        if isinstance(value, str):
-            return parse_in_game_date_string(value)
-        raise ValueError(f"date_sold must be a string or datetime, got {type(value)}")
 
     @property
     def current_attributes(

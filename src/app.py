@@ -39,7 +39,9 @@ from src.contracts.backend import (
     MatchStatsPayload,
     PlayerAttributePayload,
     PlayerBioDict,
+    PlayerClubStatus,
     PlayerPerformancePayload,
+    PlayerSigningPayload,
     SuspensionDataPayload,
     UIFlushCallback,
 )
@@ -728,6 +730,52 @@ class App(ctk.CTk):
             data, is_goalkeeper, is_first_page
         )
 
+    def buffer_player_signing(self, signing: PlayerSigningPayload | None) -> None:
+        """Stage how the player being saved joins the club.
+
+        Used when the user has confirmed re-signing a player who has left, or
+        is adding a player on loan. Cleared with the player buffer on save.
+
+        Args:
+            signing (PlayerSigningPayload | None): Signing or loan-in details,
+                or None for a plain add or update.
+        """
+        self._buffer_service.buffer_player_signing(signing)
+
+    def get_player_club_status(self, name: str) -> PlayerClubStatus | None:
+        """Describe where a player stands with the club.
+
+        Drives which transfer actions the Sell/Loan page offers for the selected
+        player, and the confirmation before re-signing a player who has left.
+        Delegates to `PlayerService.get_club_status`.
+
+        Args:
+            name (str): The registered name of the player.
+
+        Returns:
+            PlayerClubStatus | None: Status, loan end date and departure date, or
+            None when the player is unknown.
+        """
+        return self._player_service.get_club_status(name)
+
+    def check_early_loan_end(
+        self, player_name: str, in_game_date: str
+    ) -> datetime | None:
+        """Return the scheduled loan end if ending the loan on this date is early.
+
+        Lets the transfer page warn before ending a loan that is not yet up.
+        Delegates to `PlayerService.check_early_loan_end`.
+
+        Args:
+            player_name (str): The registered name of the player.
+            in_game_date (str): The in-game date the loan would end.
+
+        Returns:
+            datetime | None: The scheduled end when the date is earlier; otherwise
+            None (including when the end is unknown).
+        """
+        return self._player_service.check_early_loan_end(player_name, in_game_date)
+
     def save_player(self) -> None:
         """Commit fully buffered player data to persistent storage.
 
@@ -751,6 +799,7 @@ class App(ctk.CTk):
             position=buffered_player.position,
             in_game_date=buffered_player.in_game_date,
             is_gk=buffered_player.is_goalkeeper,
+            signing=buffered_player.signing,
         )
         # Reset buffer only after a successful save so users can retry on failure.
         self._buffer_service.reset_player_buffer()
@@ -834,38 +883,82 @@ class App(ctk.CTk):
         """
         self._player_service.add_suspension_record(player_name, suspension_data)
 
-    def loan_out_player(self, player_name: str) -> None:
-        """Update a player's status to indicate they are currently out on loan.
+    def loan_out_player(
+        self,
+        player_name: str,
+        in_game_date: str,
+        length_seasons: float,
+        wage_percentage: int,
+    ) -> None:
+        """Record a player being loaned out to another club.
 
-        Used by transfer management UI frames. Marking a player as loaned out
-        ensures UI filters (like `get_all_player_names(remove_on_loan=True)`)
-        correctly omit them from matchday squads. Delegates state mutation
-        to `PlayerService.loan_out_player`.
+        Used by transfer management UI frames. A loaned-out player is hidden by
+        `get_all_player_names(remove_on_loan=True)` so they are omitted from
+        matchday squads. Delegates to `PlayerService.loan_out_player`.
 
         Args:
             player_name (str): The exact registered name of the player.
+            in_game_date (str): The EA FC in-game date the loan began.
+            length_seasons (float): Agreed length of the loan: 0.5, 1 or 2 seasons.
+            wage_percentage (int): Share (0-100) of the player's wage the other
+                club pays while he is on loan there.
+                The loan ends automatically once an update is dated after it.
 
         Raises:
-            IncompleteDataError: If no player name is provided.
-            DataPersistenceError: If persistence fails while updating loan status.
+            IncompleteDataError: If the player name or date is missing.
+            DataPersistenceError: If persistence fails while recording the loan.
         """
-        self._player_service.loan_out_player(player_name)
+        self._player_service.loan_out_player(
+            player_name, in_game_date, length_seasons, wage_percentage
+        )
 
-    def return_loan_player(self, player_name: str) -> None:
+    def return_loan_player(self, player_name: str, in_game_date: str) -> None:
         """Reinstate a loaned-out player back into the active squad.
 
-        Triggered when a loan spell ends or is recalled via the UI. This restores
-        the player's availability, allowing them to appear in match selections
-        again. Delegates the state reversal to `PlayerService.return_loan_player`.
+        Triggered when a loan spell ends or is recalled via the UI. Delegates to
+        `PlayerService.return_loan_player`.
 
         Args:
             player_name (str): The exact registered name of the player.
+            in_game_date (str): The EA FC in-game date the player returned.
 
         Raises:
-            IncompleteDataError: If no player name is provided.
-            DataPersistenceError: If persistence fails while restoring loan status.
+            IncompleteDataError: If the player name or date is missing.
+            DataPersistenceError: If persistence fails while recording the return.
         """
-        self._player_service.return_loan_player(player_name)
+        self._player_service.return_loan_player(player_name, in_game_date)
+
+    def end_loan_in_player(self, player_name: str, in_game_date: str) -> None:
+        """End a loan-in, sending the player back to their parent club.
+
+        The player leaves the active squad. Delegates to
+        `PlayerService.end_loan_in_player`.
+
+        Args:
+            player_name (str): The exact registered name of the player.
+            in_game_date (str): The EA FC in-game date the loan ended.
+
+        Raises:
+            IncompleteDataError: If the player name or date is missing.
+            DataPersistenceError: If persistence fails or the player is not on loan.
+        """
+        self._player_service.end_loan_in_player(player_name, in_game_date)
+
+    def buy_loaned_player(self, player_name: str, in_game_date: str) -> None:
+        """Permanently buy a player who is currently on loan to the club.
+
+        The player stays in the squad under the same record. Delegates to
+        `PlayerService.buy_loaned_player`.
+
+        Args:
+            player_name (str): The exact registered name of the player.
+            in_game_date (str): The EA FC in-game date of the purchase.
+
+        Raises:
+            IncompleteDataError: If the player name or date is missing.
+            DataPersistenceError: If persistence fails or the player is not on loan.
+        """
+        self._player_service.buy_loaned_player(player_name, in_game_date)
 
     def sell_player(self, player_name: str, in_game_date: str) -> None:
         """Mark a player as sold and remove them from the active squad.
@@ -884,6 +977,22 @@ class App(ctk.CTk):
             DataPersistenceError: If persistence fails while marking the player sold.
         """
         self._player_service.sell_player(player_name, in_game_date)
+
+    def retire_player(self, player_name: str, in_game_date: str) -> None:
+        """Mark a player as retired and remove them from the active squad.
+
+        Like a sale, this hides the player from selection widgets while keeping
+        their record and match data. Delegates to `PlayerService.retire_player`.
+
+        Args:
+            player_name (str): The exact registered name of the player.
+            in_game_date (str): The EA FC in-game date of the retirement.
+
+        Raises:
+            IncompleteDataError: If the player name or date is missing.
+            DataPersistenceError: If persistence fails or the player cannot retire.
+        """
+        self._player_service.retire_player(player_name, in_game_date)
 
     # --- Match logging workflow (overview to commit) ---
 
