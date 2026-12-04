@@ -191,10 +191,11 @@ class PlayerDropdownMixin:
             only_outfield (bool): When True, include only outfield player names.
             remove_on_loan (bool): When True, exclude players marked as on loan.
         """
-        names: list[str] = self.controller.get_all_player_names(
-            only_gk=only_gk, only_outfield=only_outfield, remove_on_loan=remove_on_loan
-        )
-        if names:
+        if names := self.controller.get_all_player_names(
+            only_gk=only_gk,
+            only_outfield=only_outfield,
+            remove_on_loan=remove_on_loan,
+        ):
             self.player_dropdown.set_values(names)
 
 
