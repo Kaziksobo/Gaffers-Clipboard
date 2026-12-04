@@ -562,3 +562,36 @@ def test_get_all_player_names_excludes_players_who_left_for_any_reason(
     mock_dm.players = [_mock_player("Active Player"), gone]
 
     assert player_service.get_all_player_names() == ["Active Player"]
+
+
+# ---------------------------------------------------------------------------
+# has_financial_data
+# ---------------------------------------------------------------------------
+
+
+def test_has_financial_data_true_when_snapshot_exists(
+    player_service: PlayerService, mock_dm: MagicMock
+) -> None:
+    """A player with a current financial snapshot reports True."""
+    player = _mock_player("A")
+    player.current_financials = MagicMock()
+    mock_dm.find_player_by_name.return_value = player
+    assert player_service.has_financial_data("A") is True
+
+
+def test_has_financial_data_false_without_snapshot(
+    player_service: PlayerService, mock_dm: MagicMock
+) -> None:
+    """A player with no financial history reports False."""
+    player = _mock_player("A")
+    player.current_financials = None
+    mock_dm.find_player_by_name.return_value = player
+    assert player_service.has_financial_data("A") is False
+
+
+def test_has_financial_data_false_for_unknown_player(
+    player_service: PlayerService, mock_dm: MagicMock
+) -> None:
+    """An unknown player reports False."""
+    mock_dm.find_player_by_name.return_value = None
+    assert player_service.has_financial_data("Nobody") is False

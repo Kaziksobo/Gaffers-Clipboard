@@ -16,6 +16,7 @@ from src.utils import safe_int_conversion
 from src.views.base_view_frame import BaseViewFrame
 from src.views.mixins import (
     EntryFocusMixin,
+    FinancialPromptMixin,
     OCRDataMixin,
     PlayerDropdownMixin,
     PlayerSigningMixin,
@@ -30,6 +31,7 @@ class AddGKFrame(
     OCRDataMixin,
     PlayerDropdownMixin,
     PlayerSigningMixin,
+    FinancialPromptMixin,
     EntryFocusMixin,
 ):
     """Data-entry frame for goalkeeper bio and attribute updates.
@@ -441,17 +443,16 @@ class AddGKFrame(
             self.controller.buffer_player_attributes(
                 ui_data, is_goalkeeper=True, is_first_page=True
             )
-            self.controller.save_player()
+            saved_name = self.controller.save_player()
 
-            logger.info(
-                f"Successfully saved GK {ui_data['name']}. Navigating to Library."
-            )
+            logger.info(f"Successfully saved GK {saved_name}. Navigating to Library.")
             self.show_success(
-                "Goalkeeper Saved", f"Goalkeeper {ui_data['name']} saved successfully!"
+                "Goalkeeper Saved", f"Goalkeeper {saved_name} saved successfully!"
             )
-            self.controller.show_frame(
-                self.controller.get_frame_class("PlayerLibraryFrame")
-            )
+            if not self.offer_financial_entry(saved_name):
+                self.controller.show_frame(
+                    self.controller.get_frame_class("PlayerLibraryFrame")
+                )
             return True
         except Exception as e:
             # Safely catch Pydantic rejections from the Controller

@@ -16,12 +16,14 @@ from src.contracts.ui import (
 )
 from src.utils import safe_int_conversion
 from src.views.base_view_frame import BaseViewFrame
-from src.views.mixins import EntryFocusMixin, OCRDataMixin
+from src.views.mixins import EntryFocusMixin, FinancialPromptMixin, OCRDataMixin
 
 logger = logging.getLogger(__name__)
 
 
-class AddOutfieldFrame2(BaseViewFrame, OCRDataMixin, EntryFocusMixin):
+class AddOutfieldFrame2(
+    BaseViewFrame, OCRDataMixin, FinancialPromptMixin, EntryFocusMixin
+):
     """Second-page frame for outfield technical attribute entry.
 
     This frame handles the final stage of outfield data capture where
@@ -168,7 +170,7 @@ class AddOutfieldFrame2(BaseViewFrame, OCRDataMixin, EntryFocusMixin):
             )
 
             # Step 2: Tell the Controller to cross the Pydantic boundary
-            self.controller.save_player()
+            saved_name = self.controller.save_player()
 
             # Step 3: Only navigate if the save was successful!
             logger.info(
@@ -176,14 +178,12 @@ class AddOutfieldFrame2(BaseViewFrame, OCRDataMixin, EntryFocusMixin):
             )
             self.show_success(
                 "Player Saved",
-                (
-                    "Outfield player data saved successfully! "
-                    "Returning to Player Library..."
-                ),
+                "Outfield player data saved successfully!",
             )
-            self.controller.show_frame(
-                self.controller.get_frame_class("PlayerLibraryFrame")
-            )
+            if not self.offer_financial_entry(saved_name):
+                self.controller.show_frame(
+                    self.controller.get_frame_class("PlayerLibraryFrame")
+                )
 
         except Exception as e:
             # Catch Pydantic Validation errors or Database locks safely

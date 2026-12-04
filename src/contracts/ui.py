@@ -214,6 +214,20 @@ class PlayerDropdownControllerProtocol(
 
 
 @runtime_checkable
+class FinancialPromptControllerProtocol(Protocol):
+    """Controller capability for prompting and pre-selecting financial entry."""
+
+    def player_has_financial_data(self, name: str) -> bool:
+        """Return whether the player has at least one financial snapshot."""
+
+    def queue_financial_player(self, name: str | None) -> None:
+        """Queue a player for the financial page to pre-select, or clear it."""
+
+    def consume_queued_financial_player(self) -> str | None:
+        """Return and clear the player queued for the financial page."""
+
+
+@runtime_checkable
 class FinancialSaveControllerProtocol(Protocol):
     """Controller capability for persisting player financial updates."""
 
@@ -414,6 +428,7 @@ class AddFinancialFrameControllerProtocol(
     BaseViewControllerProtocol,
     PlayerDropdownControllerProtocol,
     FinancialSaveControllerProtocol,
+    FinancialPromptControllerProtocol,
     Protocol,
 ):
     """Composed controller capability required by AddFinancialFrame."""
@@ -437,8 +452,8 @@ class PlayerBufferSaveControllerProtocol(Protocol):
     def get_player_club_status(self, name: str) -> PlayerClubStatus | None:
         """Describe where a player stands with the club, or None if unknown."""
 
-    def save_player(self) -> None:
-        """Persist the buffered player payload."""
+    def save_player(self) -> str:
+        """Persist the buffered player payload and return the saved player's name."""
 
 
 @runtime_checkable
@@ -467,6 +482,7 @@ class AddGKFrameControllerProtocol(
     BaseViewControllerProtocol,
     PlayerDropdownControllerProtocol,
     PlayerBufferSaveControllerProtocol,
+    FinancialPromptControllerProtocol,
     Protocol,
 ):
     """Composed controller capability required by AddGKFrame."""
@@ -517,6 +533,7 @@ class AddOutfieldFrame1ControllerProtocol(
 class AddOutfieldFrame2ControllerProtocol(
     BaseViewControllerProtocol,
     PlayerBufferSaveControllerProtocol,
+    FinancialPromptControllerProtocol,
     Protocol,
 ):
     """Composed controller capability required by AddOutfieldFrame2."""
@@ -656,6 +673,21 @@ class PlayerDropdownMixinHostProtocol(WarningDialogProtocol, Protocol):
         remove_on_loan: bool = False,
     ) -> list[str]:
         """Validate and return player names suitable for dropdown population."""
+
+
+@runtime_checkable
+class FinancialOfferControllerProtocol(
+    NavigationControllerProtocol,
+    FinancialPromptControllerProtocol,
+    Protocol,
+):
+    """Composed controller capability required by FinancialPromptMixin."""
+
+
+class FinancialPromptMixinHostProtocol(WarningDialogProtocol, Protocol):
+    """Host object contract required by FinancialPromptMixin methods."""
+
+    controller: FinancialOfferControllerProtocol
 
 
 @runtime_checkable

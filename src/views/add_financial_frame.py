@@ -191,6 +191,10 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
 
         self.player_dropdown.set_value("Click here to select player")
 
+        # Pre-select a player queued by the add-player flow, if any
+        if queued_player := self.controller.consume_queued_financial_player():
+            self.player_dropdown.set_value(queued_player)
+
         self.in_game_date_entry.delete(0, "end")
         self.in_game_date_entry.configure(placeholder_text="dd/mm/yy")
 

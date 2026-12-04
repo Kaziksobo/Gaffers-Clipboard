@@ -578,6 +578,19 @@ class PlayerService:
             return None
         return player.current_attributes.in_game_date
 
+    def has_financial_data(self, name: str) -> bool:
+        """Return whether a player has at least one financial snapshot.
+
+        Args:
+            name (str): Name of the player to look up.
+
+        Returns:
+            bool: True if the player has financial history; False if they have
+            none or do not exist.
+        """
+        player = self._data_manager.find_player_by_name(name)
+        return player is not None and player.current_financials is not None
+
     def get_last_financial_reference_date(self, name: str) -> datetime | None:
         """Return the best available reference date for a new financial snapshot.
 

@@ -134,6 +134,9 @@ class App(ctk.CTk):
             "gk_stats_sidebar": True,
         }
 
+        # Player to pre-select on the financial page (set after adding a player)
+        self._queued_financial_player: str | None = None
+
         # Initialize the data manager
         self._data_manager: DataManager = DataManager(App.PROJECT_ROOT)
 
@@ -776,7 +779,37 @@ class App(ctk.CTk):
         """
         return self._player_service.check_early_loan_end(player_name, in_game_date)
 
-    def save_player(self) -> None:
+    def player_has_financial_data(self, name: str) -> bool:
+        """Report whether a player has at least one financial snapshot.
+
+        Args:
+            name (str): The exact registered name of the player to look up.
+
+        Returns:
+            bool: True if the player has financial history; False if they have
+            none or do not exist.
+        """
+        return self._player_service.has_financial_data(name)
+
+    def queue_financial_player(self, name: str | None) -> None:
+        """Remember a player for the financial page to pre-select on next show.
+
+        Args:
+            name (str | None): Player to pre-select, or None to clear the queue.
+        """
+        self._queued_financial_player = name
+
+    def consume_queued_financial_player(self) -> str | None:
+        """Return and clear the player queued for the financial page.
+
+        Returns:
+            str | None: The queued player name, or None if none is queued.
+        """
+        name = self._queued_financial_player
+        self._queued_financial_player = None
+        return name
+
+    def save_player(self) -> str:
         """Commit fully buffered player data to persistent storage.
 
         Acts as the final submission step for player creation/updating UIs. It retrieves
@@ -786,6 +819,9 @@ class App(ctk.CTk):
         Crucially, the UI buffer is only cleared *after* a successful save. If the
         Service raises a validation error, the buffer remains intact so the user
         can correct their UI inputs without losing their progress.
+
+        Returns:
+            str: The name of the player that was saved.
 
         Raises:
             IncompleteDataError: If required buffered player data is missing.
@@ -803,6 +839,7 @@ class App(ctk.CTk):
         )
         # Reset buffer only after a successful save so users can retry on failure.
         self._buffer_service.reset_player_buffer()
+        return buffered_player.player_name
 
     # --- Player status and events workflow ---
 

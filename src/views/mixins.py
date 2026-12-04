@@ -35,6 +35,7 @@ import customtkinter as ctk
 from src.contracts.backend import OCRScalar, PlayerSigningPayload
 from src.contracts.ui import (
     EntryFocusMixinHostProtocol,
+    FinancialPromptMixinHostProtocol,
     OCRStatsPayload,
     PerformanceSidebarMixinHostProtocol,
     PlayerDropdownMixinHostProtocol,
@@ -51,6 +52,40 @@ LOAN_LENGTH_CHOICES: dict[str, float] = {
     "1 season": 1.0,
     "2 seasons": 2.0,
 }
+
+
+class FinancialPromptMixin:
+    """A feature pack that nudges users to add financials for a saved player."""
+
+    def offer_financial_entry(
+        self: FinancialPromptMixinHostProtocol, player_name: str
+    ) -> bool:
+        """Offer to record financials when a just-saved player has none.
+
+        Args:
+            player_name (str): Name of the player that was just saved.
+
+        Returns:
+            bool: True if the user accepted and the financial page was opened;
+            False if the player already has financials or the user declined.
+        """
+        if self.controller.player_has_financial_data(player_name):
+            return False
+
+        choice = self.show_warning(
+            title="No Financial Data Yet",
+            message=(
+                f"{player_name} has no financial snapshot yet.\n\n"
+                "Add their contract and value details now?"
+            ),
+            options=["Add financials now", "Later"],
+        )
+        if choice != "Add financials now":
+            return False
+
+        self.controller.queue_financial_player(player_name)
+        self.controller.show_frame(self.controller.get_frame_class("AddFinancialFrame"))
+        return True
 
 
 class PlayerDropdownMixin:
