@@ -1,11 +1,11 @@
 {
   "description": "Provenance of a rating config. Validation notebooks read this to label career data as in-sample (inside a fitted range) or out-of-sample. tests/data/test_workshop_fit.py checks that the hash matches the files and that re-fitting the recorded sources (with the recorded rare-event policy) reproduces every fitted and derived section exactly.",
-  "config_hash": "005d563f42b3f3f44a4c762f48fc3db50eb233723e0df6749b4dc5dc14a0ded9",
+  "config_hash": "2a65b63bccb45b4d49aab5448b69ea46181efc9e5ac433eb5bdb534f8f256a02",
   "hashed_files": [
     "performance_weights.json",
     "performance_means_stds.json"
   ],
-  "manifest_written": "2026-10-24",
+  "manifest_written": "2026-11-28",
   "note": "Refit from scripts/refit_config.py.",
   "fitted_sections": {
     "CB": {
@@ -21,9 +21,9 @@
         "ipswich_3": {
           "match_ids": [
             1,
-            22
+            42
           ],
-          "n_matches": 22
+          "n_matches": 42
         },
         "valencia_cf_1": {
           "match_ids": [
@@ -52,9 +52,9 @@
         "ipswich_3": {
           "match_ids": [
             1,
-            22
+            42
           ],
-          "n_matches": 22
+          "n_matches": 42
         },
         "valencia_cf_1": {
           "match_ids": [
@@ -66,7 +66,7 @@
       },
       "rare_event_counts": {
         "goals_p90": 8,
-        "assists_p90": 27,
+        "assists_p90": 30,
         "offsides_p90": 0
       }
     },
@@ -83,9 +83,9 @@
         "ipswich_3": {
           "match_ids": [
             1,
-            22
+            42
           ],
-          "n_matches": 22
+          "n_matches": 42
         },
         "valencia_cf_1": {
           "match_ids": [
@@ -114,9 +114,9 @@
         "ipswich_3": {
           "match_ids": [
             1,
-            22
+            42
           ],
-          "n_matches": 22
+          "n_matches": 42
         },
         "valencia_cf_1": {
           "match_ids": [
@@ -127,9 +127,9 @@
         }
       },
       "rare_event_counts": {
-        "goals_p90": 6,
-        "assists_p90": 60,
-        "offsides_p90": 6
+        "goals_p90": 9,
+        "assists_p90": 72,
+        "offsides_p90": 9
       }
     },
     "LW": {
@@ -145,9 +145,9 @@
         "ipswich_3": {
           "match_ids": [
             1,
-            22
+            42
           ],
-          "n_matches": 22
+          "n_matches": 42
         },
         "valencia_cf_1": {
           "match_ids": [
@@ -160,7 +160,7 @@
       "rare_event_counts": {
         "goals_p90": 143,
         "assists_p90": 137,
-        "offsides_p90": 83
+        "offsides_p90": 85
       }
     },
     "RB": {
@@ -176,9 +176,9 @@
         "ipswich_3": {
           "match_ids": [
             1,
-            22
+            42
           ],
-          "n_matches": 22
+          "n_matches": 42
         },
         "valencia_cf_1": {
           "match_ids": [
@@ -189,9 +189,9 @@
         }
       },
       "rare_event_counts": {
-        "goals_p90": 6,
-        "assists_p90": 60,
-        "offsides_p90": 6
+        "goals_p90": 9,
+        "assists_p90": 72,
+        "offsides_p90": 9
       }
     },
     "RW": {
@@ -207,9 +207,9 @@
         "ipswich_3": {
           "match_ids": [
             1,
-            22
+            42
           ],
-          "n_matches": 22
+          "n_matches": 42
         },
         "valencia_cf_1": {
           "match_ids": [
@@ -222,7 +222,7 @@
       "rare_event_counts": {
         "goals_p90": 143,
         "assists_p90": 137,
-        "offsides_p90": 83
+        "offsides_p90": 85
       }
     },
     "ST": {
@@ -238,9 +238,9 @@
         "ipswich_3": {
           "match_ids": [
             1,
-            22
+            42
           ],
-          "n_matches": 22
+          "n_matches": 42
         },
         "valencia_cf_1": {
           "match_ids": [
@@ -251,9 +251,9 @@
         }
       },
       "rare_event_counts": {
-        "goals_p90": 141,
-        "assists_p90": 54,
-        "offsides_p90": 53
+        "goals_p90": 157,
+        "assists_p90": 56,
+        "offsides_p90": 65
       }
     },
     "GK": {
@@ -269,9 +269,9 @@
         "ipswich_3": {
           "match_ids": [
             1,
-            22
+            42
           ],
-          "n_matches": 22
+          "n_matches": 42
         },
         "valencia_cf_1": {
           "match_ids": [
@@ -289,7 +289,7 @@
       "method": "workshop/lib/fit.py:derive_sections",
       "proxy": "CM",
       "direct_fit": {
-        "rows": 29,
+        "rows": 52,
         "weight": 0.0
       }
     },
@@ -297,8 +297,8 @@
       "method": "workshop/lib/fit.py:derive_sections",
       "proxy": "RW",
       "direct_fit": {
-        "rows": 69,
-        "weight": 0.0
+        "rows": 122,
+        "weight": 0.22424242424242424
       }
     },
     "LWB": {
@@ -313,8 +313,8 @@
       "method": "workshop/lib/fit.py:derive_sections",
       "proxy": "RW",
       "direct_fit": {
-        "rows": 69,
-        "weight": 0.0
+        "rows": 122,
+        "weight": 0.22424242424242424
       }
     },
     "RWB": {
@@ -341,11 +341,11 @@
     "data_only_from_events": 50
   },
   "rows_per_position": {
-    "CB": 560,
-    "CDM": 308,
-    "CM": 536,
-    "Fullback": 562,
-    "ST": 322,
-    "Winger": 546
+    "CB": 612,
+    "CDM": 358,
+    "CM": 540,
+    "Fullback": 610,
+    "ST": 345,
+    "Winger": 552
   }
 }

@@ -14,14 +14,19 @@ _RESAMPLES = 500
 
 
 @pytest.fixture
-def reversed_weights_config(tmp_path: Path) -> Path:
-    """Return a candidate config with reversed weight vectors (a worse rating)."""
+def broken_weights_config(tmp_path: Path) -> Path:
+    """Return a candidate config with every weight negated (an inverted rating).
+
+    Merely reordering the weights is only mildly worse and its verdict changes
+    with the amount of data; negating them ranks performances backwards, which
+    fails clearly on every career whatever its size.
+    """
     for name in (fit.WEIGHTS_FILE, fit.MEANS_STDS_FILE):
         shutil.copy(_CONFIG / name, tmp_path / name)
     path = tmp_path / fit.WEIGHTS_FILE
     weights = json.loads(path.read_text("utf-8"))
     for section, stats in weights.items():
-        weights[section] = dict(zip(stats, list(stats.values())[::-1], strict=True))
+        weights[section] = {stat: -weight for stat, weight in stats.items()}
     path.write_text(json.dumps(weights, indent=4), "utf-8")
     return tmp_path
 
@@ -45,10 +50,10 @@ def test_the_gate_has_two_gated_metrics_and_one_secondary() -> None:
     assert result.margin == gate.NON_INFERIORITY_MARGIN == 0.05
 
 
-def test_a_clearly_worse_candidate_fails(reversed_weights_config: Path) -> None:
+def test_a_clearly_worse_candidate_fails(broken_weights_config: Path) -> None:
     """A candidate that ranks performances worse is rejected on both gated metrics."""
     result = gate.evaluate(
-        ["ipswich_3"], _CONFIG, reversed_weights_config, n_resamples=_RESAMPLES
+        ["ipswich_3"], _CONFIG, broken_weights_config, n_resamples=_RESAMPLES
     )
     gated = result.to_frame().query("gated")
     assert not result.passes

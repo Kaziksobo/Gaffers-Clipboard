@@ -80,15 +80,29 @@ def test_refit_reproduces_the_live_config_exactly(
         assert reproduced.means_stds["GK"] == means_stds["GK"]
 
 
-def test_derived_sections_follow_from_the_fitted_ones(live: tuple) -> None:
-    """Wing-back, wide-midfielder and CAM sections follow from their proxies."""
+def test_derived_sections_follow_from_the_fitted_ones(
+    live: tuple, manifest: dict
+) -> None:
+    """Wing-back, wide-midfielder and CAM sections follow from their proxies.
+
+    A section whose own fit has no weight yet (85 rows or fewer) is exactly its
+    proxy derivation. One that has started blending in its own fit (more rows)
+    is a convex mix of that derivation and the direct fit, so it must differ from
+    the pure derivation, by the share the recorded policy gives its row count.
+    """
     weights, means_stds = live
     derived_weights, derived_means, proxies = fit.derive_sections(weights, means_stds)
     assert set(derived_weights) == {"RWB", "LWB", "RM", "LM", "CAM"}
+    policy = fit.DirectFitPolicy(**manifest["direct_fit_policy"])
     for section in derived_weights:
-        assert derived_weights[section] == weights[section], section
-        assert derived_means[section] == means_stds[section], section
-        assert sum(derived_weights[section].values()) == pytest.approx(1.0, abs=1e-9)
+        recorded = manifest["derived_sections"][section]["direct_fit"]
+        assert recorded["weight"] == pytest.approx(policy.alpha(recorded["rows"]))
+        if recorded["weight"] == 0.0:
+            assert derived_weights[section] == weights[section], section
+            assert derived_means[section] == means_stds[section], section
+        else:
+            assert derived_weights[section] != weights[section], section
+        assert sum(weights[section].values()) == pytest.approx(1.0, abs=1e-9)
     assert proxies["CAM"] == "CM"
     assert proxies["LM"] == "RW"
     assert proxies["RWB"] == "RB"
@@ -303,19 +317,28 @@ def all_sources() -> list[fit.FitSource]:
     )
 
 
-def test_default_policy_leaves_derived_positions_derived_on_current_data(
+def test_default_policy_blends_derived_positions_by_their_row_counts(
     all_sources: list[fit.FitSource],
 ) -> None:
-    """With under 85 rows each, wide midfielders, CAM and wing-backs stay derived."""
+    """A derived position blends in its own fit exactly as far as its rows allow.
+
+    With 85 rows or fewer it stays derived; beyond that its own fit takes a
+    growing share. This checks the rule on whatever data is current, so it does
+    not need editing every time a career grows.
+    """
+    policy = fit.DirectFitPolicy()
     plain = fit.fit_positions(all_sources, derive_unknown=True)
     blended = fit.fit_positions(
-        all_sources, derive_unknown=True, direct_fit_policy=fit.DirectFitPolicy()
+        all_sources, derive_unknown=True, direct_fit_policy=policy
     )
     for section in ("RM", "LM", "CAM", "RWB", "LWB"):
-        assert blended.weights[section] == plain.weights[section]
-        assert blended.means_stds[section] == plain.means_stds[section]
-        assert blended.direct[section]["weight"] == 0.0
-    assert blended.direct["RWB"]["rows"] == 0
+        direct = blended.direct[section]
+        assert direct["weight"] == pytest.approx(policy.alpha(direct["rows"]))
+        if direct["weight"] == 0.0:
+            assert blended.weights[section] == plain.weights[section]
+            assert blended.means_stds[section] == plain.means_stds[section]
+        else:
+            assert blended.weights[section] != plain.weights[section]
 
 
 def test_direct_fit_takes_over_as_rows_pass_the_thresholds(

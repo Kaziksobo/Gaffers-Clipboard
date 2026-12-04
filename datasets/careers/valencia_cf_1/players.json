@@ -96,9 +96,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 2,
@@ -206,9 +213,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 3,
@@ -296,9 +310,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 4,
@@ -534,9 +555,16 @@
                 "time_out_unit": "Days"
             }
         ],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 5,
@@ -632,9 +660,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2030-03-28T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2030-03-28T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 6,
@@ -774,9 +816,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2030-08-02T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2030-08-02T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 7,
@@ -837,9 +893,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2029-07-01T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 8,
@@ -1049,9 +1119,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2031-07-28T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2031-07-28T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 9,
@@ -1261,9 +1345,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 10,
@@ -1324,9 +1415,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2029-07-01T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 11,
@@ -1569,9 +1674,16 @@
                 "time_out_unit": "Days"
             }
         ],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 12,
@@ -1711,9 +1823,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2030-07-10T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2030-07-10T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 13,
@@ -1853,9 +1979,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2030-07-23T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2030-07-23T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 14,
@@ -2083,9 +2223,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 15,
@@ -2260,9 +2407,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2031-03-12T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2031-03-12T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 16,
@@ -2323,9 +2484,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2029-07-01T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 17,
@@ -2465,9 +2640,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2030-12-27T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2030-12-27T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 18,
@@ -2677,9 +2866,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 19,
@@ -2889,9 +3085,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2032-01-12T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2032-01-12T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 20,
@@ -3066,9 +3276,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2031-07-01T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2031-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 21,
@@ -3129,9 +3353,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2029-07-01T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 22,
@@ -3288,9 +3526,23 @@
                 "time_out_unit": "Months"
             }
         ],
-        "sold": true,
-        "date_sold": "2030-07-21T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2030-07-21T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 23,
@@ -3439,9 +3691,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2030-07-10T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2030-07-10T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 24,
@@ -3677,9 +3943,16 @@
                 "time_out_unit": "Weeks"
             }
         ],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 25,
@@ -3740,9 +4013,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2029-07-01T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 26,
@@ -3803,9 +4090,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2029-07-01T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 27,
@@ -4024,9 +4325,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 28,
@@ -4218,9 +4526,23 @@
                 "time_out_unit": "Weeks"
             }
         ],
-        "sold": true,
-        "date_sold": "2031-01-31T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2031-01-31T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 29,
@@ -4439,9 +4761,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2031-07-08T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2031-07-08T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 30,
@@ -4651,9 +4987,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2032-01-01T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2032-01-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 31,
@@ -4946,9 +5296,16 @@
                 "time_out_unit": "Days"
             }
         ],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 32,
@@ -5198,9 +5555,16 @@
                 "time_out_unit": "Days"
             }
         ],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 33,
@@ -5428,9 +5792,16 @@
                 "time_out_unit": "Days"
             }
         ],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 34,
@@ -5570,9 +5941,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2030-07-12T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2030-07-12T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 35,
@@ -5791,9 +6176,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 36,
@@ -5933,9 +6325,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2031-01-02T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2031-01-02T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 37,
@@ -6145,9 +6551,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2031-08-31T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2031-08-31T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 38,
@@ -6287,9 +6707,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2030-08-31T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2030-08-31T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 39,
@@ -6508,9 +6942,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2031-07-21T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2031-07-21T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 40,
@@ -6753,9 +7201,16 @@
                 "time_out_unit": "Days"
             }
         ],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 41,
@@ -7046,9 +7501,23 @@
                 "time_out_unit": "Months"
             }
         ],
-        "sold": true,
-        "date_sold": "2031-07-19T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2031-07-19T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 42,
@@ -7258,9 +7727,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2031-07-10T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2031-07-10T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 43,
@@ -7479,9 +7962,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2031-07-15T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2031-07-15T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 44,
@@ -7630,9 +8127,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2030-08-21T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2030-08-21T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 45,
@@ -7910,9 +8421,16 @@
                 "time_out_unit": "Days"
             }
         ],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 46,
@@ -7982,9 +8500,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2029-07-01T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 47,
@@ -8194,9 +8726,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2031-08-06T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2031-08-06T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 48,
@@ -8432,9 +8978,16 @@
                 "time_out_unit": "Months"
             }
         ],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 49,
@@ -8583,9 +9136,23 @@
             }
         ],
         "injury_history": [],
-        "sold": true,
-        "date_sold": "2030-08-06T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2030-08-06T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 50,
@@ -8795,9 +9362,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 51,
@@ -9016,9 +9590,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 52,
@@ -9259,9 +9840,16 @@
                 "time_out_unit": "Months"
             }
         ],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 53,
@@ -9515,9 +10103,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 54,
@@ -9727,9 +10322,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 55,
@@ -9974,9 +10576,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 56,
@@ -10203,9 +10812,23 @@
                 "time_out_unit": "Weeks"
             }
         ],
-        "sold": true,
-        "date_sold": "2031-08-11T00:00:00",
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2029-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2031-08-11T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 57,
@@ -10266,9 +10889,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2030-02-23T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 58,
@@ -10478,9 +11108,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2030-02-23T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 59,
@@ -10646,9 +11283,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2030-02-23T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 60,
@@ -10814,9 +11458,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2030-03-31T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 61,
@@ -10947,9 +11598,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2030-06-12T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 62,
@@ -11125,9 +11783,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2030-07-12T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 63,
@@ -11275,9 +11940,16 @@
                 "time_out_unit": "Months"
             }
         ],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2030-07-22T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 64,
@@ -11425,9 +12097,16 @@
                 "time_out_unit": "Days"
             }
         ],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2030-07-29T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 65,
@@ -11575,9 +12254,16 @@
                 "time_out_unit": "Days"
             }
         ],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2030-08-10T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 66,
@@ -11730,9 +12416,16 @@
                 "time_out_unit": "Months"
             }
         ],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2030-08-31T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 67,
@@ -11863,9 +12556,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2030-10-15T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 68,
@@ -11996,9 +12696,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2030-10-15T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 69,
@@ -12129,9 +12836,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2030-11-12T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 70,
@@ -12262,9 +12976,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2030-12-27T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 71,
@@ -12395,9 +13116,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2031-01-13T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 72,
@@ -12493,9 +13221,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2031-03-12T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 73,
@@ -12591,9 +13326,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2031-03-12T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 74,
@@ -12654,9 +13396,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2031-07-02T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 75,
@@ -12717,9 +13466,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2031-07-23T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 76,
@@ -12780,9 +13536,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2031-07-28T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 77,
@@ -12879,9 +13642,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2031-08-11T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 78,
@@ -12957,9 +13727,16 @@
                 "time_out_unit": "Months"
             }
         ],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2031-08-25T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 79,
@@ -13020,9 +13797,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2031-11-08T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 80,
@@ -13083,9 +13867,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2031-11-08T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 81,
@@ -13146,9 +13937,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2032-01-04T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 82,
@@ -13209,9 +14007,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2032-01-04T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 83,
@@ -13272,9 +14077,16 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": true
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2032-01-07T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     },
     {
         "id": 84,
@@ -13335,8 +14147,15 @@
             }
         ],
         "injury_history": [],
-        "sold": false,
-        "date_sold": null,
-        "loaned": false
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2032-02-08T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": null
+            }
+        ]
     }
 ]

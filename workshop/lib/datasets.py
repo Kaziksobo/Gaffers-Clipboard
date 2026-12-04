@@ -32,6 +32,8 @@ from typing import Any
 
 import pandas as pd
 
+from src.schemas import Player
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATASETS_DIR = PROJECT_ROOT / "datasets"
 CAREERS_DIR = DATASETS_DIR / "careers"
@@ -174,18 +176,22 @@ def performances(
 
 def players(tag: str | None = None, names: list[str] | None = None) -> pd.DataFrame:
     """Return one row per player (latest snapshot fields only)."""
-    rows = [
-        {
-            "career": c.name,
-            "player_id": p["id"],
-            "name": p["name"],
-            "nationality": p["nationality"],
-            "age": p["age"],
-            "positions": p["positions"],
-            "sold": p["sold"],
-            "loaned": p["loaned"],
-        }
-        for c in load_careers(tag, names)
-        for p in c.players
-    ]
+    # Club status is derived from each player's movement history (older exports
+    # carry sold/loaned keys instead; the model upgrades those on load).
+    rows = []
+    for c in load_careers(tag, names):
+        for p in c.players:
+            status = Player.model_validate(p)
+            rows.append(
+                {
+                    "career": c.name,
+                    "player_id": p["id"],
+                    "name": p["name"],
+                    "nationality": p["nationality"],
+                    "age": p["age"],
+                    "positions": p["positions"],
+                    "sold": status.sold,
+                    "loaned": status.loaned,
+                }
+            )
     return pd.DataFrame(rows)
