@@ -95,6 +95,27 @@ Suggested split:
    `workshop/calibration/records/`);
 3. the refreshed notebooks in `workshop/validation/`.
 
+## A player was merged or removed in the live data
+
+`--update` normally rejects an export in which an existing player id has gone, because ids are meant to be
+stable. If you deliberately removed a duplicate (merging it into the real player), name the id:
+
+```powershell
+uv run python scripts/refit_config.py --import "C:\path\to\ipswich_3" --allow-removed-ids 35
+# or, without refitting:
+uv run python scripts/import_career.py "C:\path\to\ipswich_3" --update --allow-removed-ids 35
+```
+
+A player being removed must have no performances in any match; any other missing player is still an error,
+and so is naming an id that is still in the export. Repeating the import after the removal was applied is
+harmless, so the same command can be re-run (for example to add `--promote`).
+
+## Migrating the live `data/` folder to a new player schema
+
+`scripts/migrate_player_movements.py` rewrites the app's live `data/` careers (dry run by default, backup
+required to apply) and refuses anything under `datasets/`. Afterwards refresh the controlled datasets from the
+migrated folders with `import_career.py --update` (players only for careers whose matches did not change).
+
 ## Rolling back
 
 Copy `performance_weights.json`, `performance_means_stds.json` and `fit_manifest.json` from the

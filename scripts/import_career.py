@@ -32,6 +32,8 @@ Checks
 - ``metadata.json`` ``folder_name`` matches the destination folder name.
 - With ``--update``: the existing matches are an unchanged prefix of the new
   export (ignoring ``match_rating``), and no existing player id or name changed.
+  A player may only disappear if named in ``--allow-removed-ids`` (and then only
+  if no match has a performance by them).
 
 Ratings
 -------
@@ -53,6 +55,13 @@ source
         Roles for the manifest (for example ``calibration``, ``ood``, ``pool``).
         New careers default to ``ood pool``; ``--update`` keeps the existing tags
         unless this flag is given.
+
+--allow-removed-ids
+        With ``--update``: player ids that are deliberately absent from the export
+        (for example a duplicate merged into the real player). A player who is
+        still being removed must have no performances in any match; any other
+        missing player is still an error, and so is naming an id that is still in
+        the export. Repeating an import after the removal was applied is fine.
 
 --keep-ratings
         Do not null ``match_rating``.
@@ -315,6 +324,7 @@ def update_problems(
     new_matches: list[dict[str, Any]],
     old_players: list[dict[str, Any]],
     new_players: list[dict[str, Any]],
+    allowed_removed: frozenset[int] = frozenset(),
 ) -> list[str]:
     """Check that an incoming export extends an existing career without rewriting it.
 
@@ -323,6 +333,8 @@ def update_problems(
         new_matches (list[dict[str, Any]]): Matches in the incoming export.
         old_players (list[dict[str, Any]]): Players currently in the datasets folder.
         new_players (list[dict[str, Any]]): Players in the incoming export.
+        allowed_removed (frozenset[int]): Player ids that may be absent from the
+            export because the removal is deliberate.
 
     Returns:
         list[str]: Problems found (empty when the export is a valid extension).
@@ -340,15 +352,37 @@ def update_problems(
             problems.append(f"existing match id={old['id']} changed: {diff}")
             break
     new_by_id = {p["id"]: p for p in new_players}
+    performers = {
+        perf.get("player_id")
+        for m in (*old_matches, *new_matches)
+        for perf in m.get("player_performances", [])
+    }
     for player in old_players:
         incoming = new_by_id.get(player["id"])
         if incoming is None:
-            problems.append(f"player id={player['id']} ({player['name']}) disappeared")
+            if player["id"] not in allowed_removed:
+                problems.append(
+                    f"player id={player['id']} ({player['name']}) disappeared; if "
+                    f"that is deliberate pass --allow-removed-ids {player['id']}"
+                )
+            elif player["id"] in performers:
+                problems.append(
+                    f"player id={player['id']} ({player['name']}) has match "
+                    "performances and cannot be removed"
+                )
         elif incoming["name"] != player["name"]:
             problems.append(
                 f"player id={player['id']} renamed {player['name']!r} -> "
                 f"{incoming['name']!r}"
             )
+    # An id already gone from the datasets is fine: repeating an import after
+    # the removal was applied must not fail. Only a player still in the export
+    # contradicts the flag.
+    problems.extend(
+        f"--allow-removed-ids {pid}: that player is still in the export"
+        for pid in sorted(allowed_removed)
+        if pid in new_by_id
+    )
     return problems
 
 
@@ -438,6 +472,13 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--tags", nargs="+", help="Manifest tags for this career.")
     parser.add_argument(
+        "--allow-removed-ids",
+        nargs="+",
+        type=int,
+        default=[],
+        help="With --update: player ids deliberately absent from the export.",
+    )
+    parser.add_argument(
         "--keep-ratings", action="store_true", help="Keep match_rating."
     )
     parser.add_argument("--dry-run", action="store_true", help="Validate only.")
@@ -485,6 +526,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.update and not exists:
         print(f"ERROR: --update given but {dest} does not exist.")
         return 1
+    if args.allow_removed_ids and not args.update:
+        print("ERROR: --allow-removed-ids only applies together with --update.")
+        return 1
 
     problems = validate_career(name, matches, players, metadata)
     in_place = exists and source == dest.resolve()
@@ -494,6 +538,7 @@ def main(argv: list[str] | None = None) -> int:
             matches,
             read_records(dest / "players.json"),
             players,
+            frozenset(args.allow_removed_ids),
         )
 
     print(f"{name}: {'update' if exists else 'new career'}")
