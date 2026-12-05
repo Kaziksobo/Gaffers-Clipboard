@@ -62,6 +62,7 @@ from src.services import app as app_services
 
 # View Imports
 from src.theme import theme
+from src.utils import find_similar_names
 from src.views.add_financial_frame import AddFinancialFrame
 from src.views.add_gk_frame import AddGKFrame
 from src.views.add_injury_frame import AddInjuryFrame
@@ -1107,6 +1108,21 @@ class App(ctk.CTk):
             list[str]: Sorted, deduplicated team names known to the current career.
         """
         return self._data_manager.get_known_team_names()
+
+    def find_similar_team_names(self, name: str) -> list[str]:
+        """Return known team names that look like a typo or variant of a name.
+
+        Used to catch near-duplicate opponents (e.g. "Villareal CF" when
+        "Villarreal CF" already exists) before they split a team's history.
+        Returns nothing when the name already resolves to a known team.
+
+        Args:
+            name (str): The team name the user typed.
+
+        Returns:
+            list[str]: Similar known team names, most similar first.
+        """
+        return find_similar_names(name, self._data_manager.get_known_team_names())
 
     def process_player_stats(self, is_goalkeeper: bool = False) -> None:
         """Process individual player match statistics via the OCR workflow.

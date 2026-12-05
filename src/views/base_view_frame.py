@@ -397,6 +397,33 @@ class BaseViewFrame(ctk.CTkFrame):
         )
         return alert.get_result()
 
+    def prompt_similar_name(
+        self, kind: str, name: str, suggestions: list[str]
+    ) -> str | None:
+        """Ask whether a typed name should be swapped for a similar existing one.
+
+        Args:
+            kind (str): What the name is, e.g. "Team" or "Competition".
+            name (str): The name the user typed.
+            suggestions (list[str]): Similar existing names, best first.
+
+        Returns:
+            str | None: The suggested existing name if the user picked it, or
+            None to keep the name as typed (including a dismissed dialog).
+        """
+        suggestion = suggestions[0]
+        use_label = f"Use {suggestion}"
+        choice = self.show_warning(
+            title=f"Did You Mean This {kind}?",
+            message=(
+                f"'{name}' is new, but it looks very similar to the existing "
+                f"{kind.lower()} '{suggestion}'.\n\n"
+                f"Use '{suggestion}' instead?"
+            ),
+            options=[use_label, "Keep as typed"],
+        )
+        return suggestion if choice == use_label else None
+
     def show_discrepancy_alert(
         self, discrepancies: dict[str, dict[str, int | float]]
     ) -> bool:

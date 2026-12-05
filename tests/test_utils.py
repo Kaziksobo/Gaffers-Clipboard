@@ -10,7 +10,10 @@ from src.utils import (
     blend_hex_colours,
     capitalize_competition_name,
     derive_season,
+    find_similar_names,
     form_score_to_colour,
+    has_unprintable_characters,
+    is_possession_total_plausible,
     max_days_after_latest_match,
     normalize_team_name,
     safe_float_conversion,
@@ -327,3 +330,114 @@ def test_max_days_after_latest_match(
 ) -> None:
     """The allowance is tight within a season and wider across seasons."""
     assert max_days_after_latest_match(reference, new_date) == expected
+
+
+# ---------------------------------------------------------------------------
+# is_possession_total_plausible
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("home", "away", "expected"),
+    [
+        (62, 38, True),
+        (55, 46, True),  # each side is rounded, so 101 is fine
+        (100, 0, True),
+        (62, 1, False),  # Valencia match 68: a digit lost on one side
+        (8, 60, False),  # Valencia match 110
+        (43, 8, False),  # Valencia match 157
+        (60, 45, False),  # over 100
+    ],
+)
+def test_is_possession_total_plausible(home: int, away: int, expected: bool) -> None:
+    """Possession must add up to about 100, in either direction."""
+    assert is_possession_total_plausible(home, away) is expected
+
+
+def test_is_possession_total_plausible_respects_custom_tolerance() -> None:
+    """A wider tolerance accepts a total that the default rejects."""
+    assert is_possession_total_plausible(60, 37) is False
+    assert is_possession_total_plausible(60, 37, tolerance=3) is True
+
+
+# ---------------------------------------------------------------------------
+# find_similar_names
+# ---------------------------------------------------------------------------
+
+
+def test_find_similar_names_suggests_the_correctly_spelled_team() -> None:
+    """A one-letter typo is matched to the existing spelling."""
+    known = ["Villarreal CF", "Valencia CF"]
+    assert find_similar_names("Villareal CF", known) == ["Villarreal CF"]
+
+
+def test_find_similar_names_returns_best_match_first() -> None:
+    """The closest known name comes before a weaker one."""
+    known = ["Real Madrid B", "Real Madrid"]
+    assert find_similar_names("Real Madrd", known) == ["Real Madrid", "Real Madrid B"]
+
+
+@pytest.mark.parametrize(
+    ("candidate", "known"),
+    [
+        ("villarreal cf", ["Villarreal CF"]),  # case only
+        ("Villarreal", ["Villarreal CF"]),  # missing CF
+        ("FC Barcelona", ["Barcelona"]),  # FC prefix
+        ("Atlético Madrid", ["Atletico Madrid"]),  # accent only
+        ("Copa Del Rey", ["Copa del Rey"]),
+    ],
+)
+def test_find_similar_names_ignores_names_that_already_resolve(
+    candidate: str, known: list[str]
+) -> None:
+    """A name that folds to a known name needs no suggestion."""
+    assert find_similar_names(candidate, known) == []
+
+
+@pytest.mark.parametrize(
+    ("candidate", "known"),
+    [
+        ("Manchester City", ["Manchester United"]),
+        ("UEFA Europa Conference League", ["UEFA Europa League"]),
+        ("EFL Trophy", ["EFL Cup"]),
+        ("Athletic Club", ["Atletico Madrid"]),
+    ],
+)
+def test_find_similar_names_leaves_distinct_names_alone(
+    candidate: str, known: list[str]
+) -> None:
+    """Genuinely different teams and competitions are not suggested."""
+    assert find_similar_names(candidate, known) == []
+
+
+def test_find_similar_names_handles_competition_typos() -> None:
+    """A misspelled competition is matched to the one already in the career."""
+    known = ["Premier League", "FA Cup"]
+    assert find_similar_names("Premier Leauge", known) == ["Premier League"]
+
+
+def test_find_similar_names_with_empty_input_or_known() -> None:
+    """Empty candidates and empty known lists give no suggestions."""
+    assert find_similar_names("", ["Arsenal"]) == []
+    assert find_similar_names("   ", ["Arsenal"]) == []
+    assert find_similar_names("Arsenal", []) == []
+
+
+# ---------------------------------------------------------------------------
+# has_unprintable_characters
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Premier League", False),
+        ("Supercopa De España", False),  # a real n-tilde is fine
+        ("Supercopa De Espa�a", True),  # replacement character
+        ("Premier\tLeague", True),
+        ("Premier\x00League", True),
+    ],
+)
+def test_has_unprintable_characters(text: str, expected: bool) -> None:
+    """Replacement and control characters are flagged; accents are not."""
+    assert has_unprintable_characters(text) is expected

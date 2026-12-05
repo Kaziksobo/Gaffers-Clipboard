@@ -340,6 +340,9 @@ class TeamNameSuggestionsControllerProtocol(Protocol):
     def get_known_team_names(self) -> list[str]:
         """Return team names known to the active career, for autocomplete UI."""
 
+    def find_similar_team_names(self, name: str) -> list[str]:
+        """Return known team names that look like a typo or variant of `name`."""
+
 
 @runtime_checkable
 class PlayerAttributeProcessorControllerProtocol(Protocol):

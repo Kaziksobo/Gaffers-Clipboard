@@ -17,7 +17,11 @@ from src.contracts.ui import (
 )
 from src.exceptions import DataDiscrepancyError
 from src.schemas import MATCH_YELLOW_CARDS_MAX, MATCH_YELLOW_CARDS_MIN
-from src.utils import safe_float_conversion, safe_int_conversion
+from src.utils import (
+    is_possession_total_plausible,
+    safe_float_conversion,
+    safe_int_conversion,
+)
 from src.views.base_view_frame import BaseViewFrame
 from src.views.mixins import EntryFocusMixin, OCRDataMixin
 from src.views.widgets.autocomplete_entry import AutocompleteEntry
@@ -55,6 +59,9 @@ class MatchStatsFrame(BaseViewFrame, OCRDataMixin, EntryFocusMixin):
         self.controller: MatchStatsFrameControllerProtocol = controller
 
         logger.info("Initializing MatchStatsFrame")
+
+        # Team names the user chose to keep as typed despite a similar existing one
+        self._confirmed_team_names: set[str] = set()
 
         # Attributes to store stat variables
         self.home_stats_vars: dict[str, ctk.StringVar] = {}
@@ -225,6 +232,7 @@ class MatchStatsFrame(BaseViewFrame, OCRDataMixin, EntryFocusMixin):
         each visit starts from a known baseline.
         """
         self._dismissed_warnings.clear()
+        self._confirmed_team_names.clear()
         # Dismiss any suggestion popup left over from a previous visit
         self.home_team_name.close_suggestions()
         self.away_team_name.close_suggestions()
@@ -436,6 +444,8 @@ class MatchStatsFrame(BaseViewFrame, OCRDataMixin, EntryFocusMixin):
             )
             return False
 
+        self._check_similar_team_names()
+
         self._collect_and_convert()
 
         if not self._general_validation():
@@ -468,6 +478,25 @@ class MatchStatsFrame(BaseViewFrame, OCRDataMixin, EntryFocusMixin):
             return False
 
         return self._buffer_data() if self._validate_maximum() else False
+
+    def _check_similar_team_names(self) -> None:
+        """Offer to swap a new team name for a very similar existing one.
+
+        Catches typos such as "Villareal CF" next to "Villarreal CF" before they
+        create a second team. A name the user chose to keep as typed is not asked
+        about again until the frame is next shown.
+        """
+        for name_var in (self.home_team_name_var, self.away_team_name_var):
+            name = name_var.get().strip()
+            if name in self._confirmed_team_names:
+                continue
+            suggestions = self.controller.find_similar_team_names(name)
+            if not suggestions:
+                continue
+            if replacement := self.prompt_similar_name("Team", name, suggestions):
+                name_var.set(replacement)
+            else:
+                self._confirmed_team_names.add(name)
 
     def _collect_and_convert(self) -> None:
         """Collect form values and normalize them into the overview payload.
@@ -536,8 +565,9 @@ class MatchStatsFrame(BaseViewFrame, OCRDataMixin, EntryFocusMixin):
         """Validate possession bounds and soft-check combined possession totals.
 
         Ensures each possession value is within 0-100, then performs a
-        confirmation-gated soft validation when the combined possession exceeds
-        100 percent.
+        confirmation-gated soft validation when the two values do not add up to
+        about 100 percent, in either direction (a low total usually means OCR
+        dropped a digit on one side).
 
         Returns:
             bool: True when possession checks pass or are user-confirmed;
@@ -558,20 +588,19 @@ class MatchStatsFrame(BaseViewFrame, OCRDataMixin, EntryFocusMixin):
 
         home_poss: int | float | None = self.ui_data["home_stats"]["possession"]
         away_poss: int | float | None = self.ui_data["away_stats"]["possession"]
-        return not (
-            (
-                home_poss is not None
-                and away_poss is not None
-                and home_poss + away_poss > 100
-            )
-            and not self.soft_validate(
-                "possession_sum",
-                home_poss + away_poss,
-                "Possession Total Exceeds 100%",
-                f"Home possession ({home_poss}%) and Away possession "
-                f"({away_poss}%) total {home_poss + away_poss}%, which exceeds 100%. "
-                "Are you sure?",
-            )
+        if home_poss is None or away_poss is None:
+            return True
+        if is_possession_total_plausible(home_poss, away_poss):
+            return True
+
+        total = home_poss + away_poss
+        return self.soft_validate(
+            "possession_sum",
+            total,
+            "Possession Doesn't Add Up",
+            f"Home possession ({home_poss}%) and Away possession ({away_poss}%) "
+            f"total {total}%, but the two should add up to about 100%. "
+            "One of them may have been misread. Are you sure?",
         )
 
     def _validate_maximum(self) -> bool:

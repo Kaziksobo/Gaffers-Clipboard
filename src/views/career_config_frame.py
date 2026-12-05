@@ -16,7 +16,12 @@ from src.contracts.ui import (
     CareerConfigFrameControllerProtocol,
 )
 from src.schemas import CareerMetadata
-from src.utils import capitalize_competition_name, safe_int_conversion
+from src.utils import (
+    capitalize_competition_name,
+    find_similar_names,
+    has_unprintable_characters,
+    safe_int_conversion,
+)
 from src.views.base_view_frame import BaseViewFrame
 
 logger = logging.getLogger(__name__)
@@ -250,11 +255,36 @@ class CareerConfigFrame(BaseViewFrame):
             )
             return
 
+        if has_unprintable_characters(name):
+            self.show_warning(
+                "Invalid Competition Name",
+                (
+                    "The name contains an unreadable or non-printable character. "
+                    "Please retype it."
+                ),
+            )
+            return
+
+        normalized_name = capitalize_competition_name(name)
+        current_meta: CareerMetadata | None = (
+            self.controller.get_current_career_details()
+        )
+        existing_competitions: list[str] = (
+            getattr(current_meta, "competitions", []) or []
+        )
+        if similar := find_similar_names(normalized_name, existing_competitions):
+            replacement = self.prompt_similar_name(
+                "Competition", normalized_name, similar
+            )
+            if replacement:
+                # The user meant a competition the career already has: nothing to add
+                self.new_comp_entry.delete(0, "end")
+                return
+
         try:
             self.controller.add_competition(name)
             self.new_comp_entry.delete(0, "end")
             self._refresh_competitions()
-            normalized_name = capitalize_competition_name(name)
             # Offer an undo after adding by showing a short info with Undo option
             res = self.show_info(
                 "Added",

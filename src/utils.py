@@ -1,8 +1,11 @@
 """Shared utility helpers for screen coordinates and value normalization."""
 
 import contextlib
+import difflib
 import logging
 import string
+import unicodedata
+from collections.abc import Iterable
 from datetime import datetime
 from typing import TypeGuard
 
@@ -308,6 +311,98 @@ def normalize_team_name(target_name: str, reference_names: list[str]) -> str:
         if current_normalized == target_normalized:
             return name
     return target_name
+
+
+SIMILAR_NAME_CUTOFF = 0.85
+_CLUB_TOKENS = frozenset({"fc", "cf"})
+
+
+def _fold_name(name: str) -> str:
+    """Reduce a name to a comparison key that ignores case, accents and FC/CF.
+
+    Args:
+        name (str): The raw team or competition name.
+
+    Returns:
+        str: Lowercase, accent-free, punctuation-free key with FC/CF tokens and
+        repeated whitespace removed.
+    """
+    decomposed = unicodedata.normalize("NFKD", name)
+    unaccented = "".join(c for c in decomposed if not unicodedata.combining(c))
+    cleaned = "".join(c if c.isalnum() else " " for c in unaccented.casefold())
+    return " ".join(token for token in cleaned.split() if token not in _CLUB_TOKENS)
+
+
+def find_similar_names(
+    candidate: str, known: Iterable[str], cutoff: float = SIMILAR_NAME_CUTOFF
+) -> list[str]:
+    """Find known names that look like a typo or variant of a candidate name.
+
+    Names are compared after folding case, accents, punctuation and FC/CF. A
+    candidate that folds to the same key as any known name is treated as that
+    name (it already resolves to it), so nothing is suggested. Otherwise known
+    names whose similarity ratio meets the cutoff are returned, best first.
+
+    Args:
+        candidate (str): The name the user typed.
+        known (Iterable[str]): Names already in use.
+        cutoff (float): Minimum similarity ratio from 0 to 1. Defaults to 0.85.
+
+    Returns:
+        list[str]: Similar known names, most similar first; empty if the
+        candidate matches a known name exactly (once folded) or nothing is close.
+    """
+    candidate_key = _fold_name(candidate)
+    if not candidate_key:
+        return []
+
+    scored: list[tuple[float, str]] = []
+    for name in dict.fromkeys(known):
+        key = _fold_name(name)
+        if not key:
+            continue
+        if key == candidate_key:
+            return []
+        ratio = difflib.SequenceMatcher(None, candidate_key, key).ratio()
+        if ratio >= cutoff:
+            scored.append((ratio, name))
+
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    return [name for _, name in scored]
+
+
+def has_unprintable_characters(text: str) -> bool:
+    """Report whether text holds a replacement character or non-printable one.
+
+    Args:
+        text (str): The text to inspect.
+
+    Returns:
+        bool: True if any character is U+FFFD or not printable.
+    """
+    return any(ch == "�" or not ch.isprintable() for ch in text)
+
+
+POSSESSION_SUM_TOLERANCE = 2
+
+
+def is_possession_total_plausible(
+    home: int | float,
+    away: int | float,
+    tolerance: int | float = POSSESSION_SUM_TOLERANCE,
+) -> bool:
+    """Check that two possession percentages add up to about 100.
+
+    Args:
+        home (int | float): Home possession percentage.
+        away (int | float): Away possession percentage.
+        tolerance (int | float): Allowed distance from 100, which covers each
+            side being rounded. Defaults to 2.
+
+    Returns:
+        bool: True when the total is within the tolerance of 100.
+    """
+    return abs(home + away - 100) <= tolerance
 
 
 def capitalize_competition_name(competition: str) -> str:
