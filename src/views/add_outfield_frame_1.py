@@ -367,26 +367,17 @@ class AddOutfieldFrame1(
         in_game_date: str = self.in_game_date_entry.get().strip()
         ui_data["in_game_date"] = in_game_date
 
-        ui_data["height"] = self._get_height(invalid_fields)
-        ui_data["position"] = self._get_position(invalid_fields)
+        height_ok, ui_data["height"] = self._get_height(invalid_fields)
+        if not height_ok:
+            return
+        position_ok, ui_data["position"] = self._get_position(invalid_fields)
+        if not position_ok:
+            return
 
         # Handle Numeric bio fields
-        age_raw: int | None = safe_int_conversion(self.age_entry.get())
-        if age_raw is None:
-            ui_data["age"] = None
-
-        elif not self.validate_age(age_raw):
+        bio_ok, age_raw = self._read_age_and_weight(ui_data)
+        if not bio_ok:
             return
-        else:
-            ui_data["age"] = age_raw
-        weight_raw: int | None = safe_int_conversion(self.weight_entry.get())
-        if weight_raw is None:
-            ui_data["weight"] = None
-
-        elif not self.validate_weight(weight_raw):
-            return
-        else:
-            ui_data["weight"] = weight_raw
 
         if not self._validate_required_fields(ui_data, is_existing_player):
             return
@@ -421,46 +412,81 @@ class AddOutfieldFrame1(
         bio = self.controller.get_player_bio(selected["id"])
         return bio["name"] if bio else selected["label"]
 
-    def _get_height(self, invalid_fields: list[str]) -> str | None:
+    def _read_age_and_weight(
+        self, ui_data: dict[str, str | int | None]
+    ) -> tuple[bool, int | None]:
+        """Read, validate and store the age and weight entries.
+
+        Empty entries are stored as None (new players are then caught by the
+        required-fields check); entered values are range-checked, and an
+        out-of-range one has already shown its own popup.
+
+        Args:
+            ui_data (dict[str, str | int | None]): Payload to add `age` and
+                `weight` to.
+
+        Returns:
+            tuple[bool, int | None]: Whether to carry on, and the age entered
+            (None when empty).
+        """
+        age_raw: int | None = safe_int_conversion(self.age_entry.get())
+        if age_raw is not None and not self.validate_age(age_raw):
+            return False, None
+        weight_raw: int | None = safe_int_conversion(self.weight_entry.get())
+        if weight_raw is not None and not self.validate_weight(weight_raw):
+            return False, None
+        ui_data["age"] = age_raw
+        ui_data["weight"] = weight_raw
+        return True, age_raw
+
+    def _get_height(self, invalid_fields: list[str]) -> tuple[bool, str | None]:
         """Validate and normalize the height field if the user provided one.
 
         The height entry is optional for existing-player flows. Placeholder or
         sentinel text values are treated as empty, while non-empty values are
         passed through height-format validation before inclusion in the payload.
+        A height that is entered but invalid has already shown its own popup, so
+        the caller must stop rather than also report the field as missing.
 
         Args:
             invalid_fields (list[str]): Sentinel placeholder values treated as
                 empty or invalid for text inputs.
 
         Returns:
-            str | None: Normalized height string when valid, otherwise None.
+            tuple[bool, str | None]: Whether to carry on, and the normalized
+            height (None when the field was left empty). `(False, None)` means
+            the entered height was invalid.
         """
         height_raw: str = self.height_entry.get().strip()
         if height_raw and height_raw not in invalid_fields:
             height: str | None = self.validate_height(height_raw)
-            return None if height is None else height
-        return None
+            return height is not None, height
+        return True, None
 
-    def _get_position(self, invalid_fields: list[str]) -> str | None:
+    def _get_position(self, invalid_fields: list[str]) -> tuple[bool, str | None]:
         """Validate and normalize the position field if the user provided one.
 
         The position entry is optional for existing-player flows. Placeholder
         or sentinel text values are treated as empty, while non-empty values
-        are checked against recognized position codes (warning and dropping
-        the value if unrecognized) before inclusion in the payload.
+        are checked against recognized position codes before inclusion in the
+        payload. A position that is entered but unrecognized has already shown
+        its own popup, so the caller must stop rather than also report the field
+        as missing.
 
         Args:
             invalid_fields (list[str]): Sentinel placeholder values treated as
                 empty or invalid for text inputs.
 
         Returns:
-            str | None: Normalized, canonical position code when valid,
-            otherwise None.
+            tuple[bool, str | None]: Whether to carry on, and the normalized,
+            canonical position code (None when the field was left empty).
+            `(False, None)` means the entered position was unrecognized.
         """
         position_raw: str = self.position_entry.get().strip()
         if position_raw and position_raw not in invalid_fields:
-            return self.validate_position(position_raw)
-        return None
+            position: str | None = self.validate_position(position_raw)
+            return position is not None, position
+        return True, None
 
     def _validate_required_fields(
         self, ui_data: dict[str, str | int | None], is_existing_player: bool

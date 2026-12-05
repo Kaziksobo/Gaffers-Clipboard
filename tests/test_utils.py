@@ -15,6 +15,7 @@ from src.utils import (
     has_unprintable_characters,
     is_possession_total_plausible,
     max_days_after_latest_match,
+    normalize_height,
     normalize_team_name,
     safe_float_conversion,
     safe_int_conversion,
@@ -441,3 +442,54 @@ def test_find_similar_names_with_empty_input_or_known() -> None:
 def test_has_unprintable_characters(text: str, expected: bool) -> None:
     """Replacement and control characters are flagged; accents are not."""
     assert has_unprintable_characters(text) is expected
+
+
+# ---------------------------------------------------------------------------
+# normalize_height
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("5'2", "5'2\""),
+        ("5'2\"", "5'2\""),
+        ("5' 2", "5'2\""),
+        ("5' 2\"", "5'2\""),
+        ("5'2''", "5'2\""),
+        ("5ft 2in", "5'2\""),
+        ("5ft2in", "5'2\""),
+        ("5FT 2IN", "5'2\""),
+        ("  6'11  ", "6'11\""),
+        ("6'0", "6'0\""),
+        ("1'0", "1'0\""),
+        ("8'11", "8'11\""),
+        ("08'02", "8'2\""),
+    ],
+)
+def test_normalize_height_accepts_feet_and_inches(text: str, expected: str) -> None:
+    """Closing quote and spaces are optional; the result is always feet'inches."""
+    assert normalize_height(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "   ",
+        "5'",
+        "'2",
+        "5'12",
+        "9'2",
+        "0'5",
+        "5'2\"x",
+        "five two",
+        "5.2",
+        "182cm",
+        "5 2",
+        "-5'2",
+    ],
+)
+def test_normalize_height_rejects_unrecognised_or_out_of_range(text: str) -> None:
+    """Anything that is not feet and inches in range is rejected."""
+    assert normalize_height(text) is None

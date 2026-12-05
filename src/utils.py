@@ -3,6 +3,7 @@
 import contextlib
 import difflib
 import logging
+import re
 import string
 import unicodedata
 from collections.abc import Iterable
@@ -132,6 +133,40 @@ def safe_int_conversion(value: str | int | float | None) -> int | None:
             return None
 
     return None
+
+
+HEIGHT_FEET_MIN = 1
+HEIGHT_FEET_MAX = 8
+HEIGHT_INCHES_MAX = 11
+
+# Feet then inches, e.g. 5'2  5'2"  5' 2"  5'2''  5ft 2in  5ft2in. The inches
+# marker (closing quote, two single quotes or "in") is optional.
+_HEIGHT_PATTERN = re.compile(
+    r"""^(\d{1,2})\s*(?:'|ft)\s*(\d{1,2})\s*(?:"|''|in)?$""", re.IGNORECASE
+)
+
+
+def normalize_height(text: str) -> str | None:
+    """Normalize a typed height to the stored feet-and-inches form `X'Y"`.
+
+    Accepts feet and inches written as `5'2`, `5'2"`, `5' 2"`, `5'2''`,
+    `5ft 2in` or `5ft2in` (spaces are optional and case is ignored). Feet must be
+    1-8 and inches 0-11.
+
+    Args:
+        text (str): The height as typed.
+
+    Returns:
+        str | None: The height as `X'Y"` (for example `5'2"`), or None when the
+        text is not a recognised height or is out of range.
+    """
+    match = _HEIGHT_PATTERN.match(text.strip())
+    if match is None:
+        return None
+    feet, inches = int(match[1]), int(match[2])
+    if not HEIGHT_FEET_MIN <= feet <= HEIGHT_FEET_MAX or inches > HEIGHT_INCHES_MAX:
+        return None
+    return f"{feet}'{inches}\""
 
 
 def parse_in_game_date_string(value: str) -> datetime:

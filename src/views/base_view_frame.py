@@ -57,6 +57,7 @@ from src.utils import (
     MATCH_CROSS_SEASON_MAX_DAYS_AFTER,
     MATCH_SAME_SEASON_MAX_DAYS_AFTER,
     max_days_after_latest_match,
+    normalize_height,
     parse_in_game_date_string,
 )
 from src.views.widgets.custom_alert import CustomAlert
@@ -721,8 +722,8 @@ class BaseViewFrame(ctk.CTkFrame):
     def validate_height(self, height: str) -> str | None:
         """Validate and normalize height input to feet-and-inches format.
 
-        Supports normalized form (`6'2"`) and alternate textual input
-        (`6ft 2in`) with range checks for realistic feet/inches values.
+        Accepts feet and inches such as `6'2`, `6'2"` or `6ft 2in` (see
+        `normalize_height`) with range checks for realistic values.
 
         Args:
             height (str): Raw height string entered by the user.
@@ -731,24 +732,16 @@ class BaseViewFrame(ctk.CTkFrame):
             str | None: Normalized height string (`X'Y"`) or None when invalid.
         """
         height = height.strip()
-        if normalized_match := re.match(r'^(\d{1,2})\'(\d{1,2})"$', height):
-            feet = int(normalized_match[1])
-            inches = int(normalized_match[2])
-            if 1 <= feet <= 8 and 0 <= inches < 12:
-                return f"{feet}'{inches}\""
-
-        if match := re.match(r"^(\d{1,2})ft\s?(\d{1,2})in$", height):
-            feet = int(match[1])
-            inches = int(match[2])
-            if 1 <= feet <= 8 and 0 <= inches < 12:
-                return f"{feet}'{inches}\""
+        if (normalized := normalize_height(height)) is not None:
+            return normalized
 
         logger.warning(f"Height validation failed for input: {height}")
         self.show_warning(
             title="Invalid Height Format",
             message=(
-                "Height must be in the format '6'2\"' or '6ft 2in'. "
-                "Please correct it before proceeding."
+                "Height must be feet and inches, for example 6'2, 6'2\" or "
+                "6ft 2in (1-8 feet, 0-11 inches). Please correct it before "
+                "proceeding."
             ),
         )
         return None
