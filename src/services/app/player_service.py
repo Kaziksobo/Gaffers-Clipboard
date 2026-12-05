@@ -14,8 +14,11 @@ Responsibilities:
 - Validate required player context before mutation operations.
 - Delegate player mutations and queries to DataManager.
 - Surface consistent error boundaries with IncompleteDataError and DataPersistenceError.
-- Provide UI-friendly read models such as filtered name lists and
-    lightweight player bio snapshots.
+- Provide UI-friendly read models such as filtered player choices (id plus
+    display label) and lightweight player bio snapshots.
+
+Players are identified by id throughout; names are display text and need not be
+unique.
 
 The service is UI-agnostic and focused on orchestration, validation gates,
 and error-boundary behavior for player workflows.
@@ -30,13 +33,15 @@ from src.contracts.backend import (
     InjuryDataPayload,
     PlayerAttributePayload,
     PlayerBioDict,
+    PlayerChoice,
     PlayerClubStatus,
+    PlayerNameMatch,
     PlayerSigningPayload,
     SuspensionDataPayload,
 )
 from src.data_manager import DataManager
 from src.exceptions import DataPersistenceError, IncompleteDataError
-from src.schemas import PositionType
+from src.schemas import Player, PositionType
 from src.utils import parse_in_game_date_string
 
 logger = logging.getLogger(__name__)
@@ -67,7 +72,8 @@ class PlayerService:
         in_game_date: str,
         is_gk: bool = False,
         signing: PlayerSigningPayload | None = None,
-    ) -> None:
+        player_id: int | None = None,
+    ) -> int:
         """Persist core player data and attributes for the active career.
 
         Routes validated UI input to the DataManager to create or update a player
@@ -85,6 +91,11 @@ class PlayerService:
                 goalkeeper for attribute grouping and filters. Defaults to False.
             signing (PlayerSigningPayload | None, optional): Confirmed re-signing or
                 loan-in details. Required to save a player who has left the club.
+            player_id (int | None, optional): The existing player to update or
+                re-sign. None creates a new player, even if the name is taken.
+
+        Returns:
+            int: The id of the saved player.
 
         Raises:
             IncompleteDataError: If the DataManager detects missing or invalid
@@ -93,12 +104,13 @@ class PlayerService:
                 occurs while saving the player record.
         """
         try:
-            self._data_manager.add_or_update_player(
+            return self._data_manager.add_or_update_player(
                 player_ui_data=attributes,
                 position=position,
                 in_game_date=in_game_date,
                 is_gk=is_gk,
                 signing=signing,
+                player_id=player_id,
             )
         except IncompleteDataError:
             logger.error("Incomplete data provided for player '%s'", player_name)
@@ -118,7 +130,7 @@ class PlayerService:
 
     def save_financial_data(
         self,
-        player_name: str,
+        player_id: int,
         financial_data: FinancialDataPayload,
         in_game_date: str,
     ) -> None:
@@ -128,27 +140,23 @@ class PlayerService:
         storage to the DataManager while wrapping backend failures for the UI.
 
         Args:
-            player_name (str): Name of the player whose financial data is being saved.
+            player_id (int): Id of the player whose financial data is being saved.
             financial_data (FinancialDataPayload): Dictionary of financial
                 fields captured from the UI (e.g., wage, value, contract
                 length).
             in_game_date (str): In-game date associated with this financial snapshot.
 
         Raises:
-            IncompleteDataError: If the player name, financial data, or in-game date
-                is missing, blank, or empty.
+            IncompleteDataError: If the financial data or in-game date is missing,
+                blank, or empty.
             DataPersistenceError: If the backend fails to validate or persist the
                 financial data payload.
         """
         # Validate critical context before hitting the DataManager
-        if not player_name or not player_name.strip():
-            logger.error("Financial save aborted: Player name is missing.")
-            raise IncompleteDataError("Cannot save: No player selected.")
-
         if not financial_data:
             logger.error(
-                "Financial save aborted: No data provided for %s.",
-                player_name,
+                "Financial save aborted: No data provided for player %s.",
+                player_id,
             )
             raise IncompleteDataError("Cannot save: Financial data fields are empty.")
 
@@ -156,17 +164,17 @@ class PlayerService:
             logger.error("Financial save aborted: In-game date is missing.")
             raise IncompleteDataError("Cannot save: In-game date is required.")
 
-        logger.info("Initiating financial save for player '%s'", player_name)
+        logger.info("Initiating financial save for player %s", player_id)
         try:
             self._data_manager.add_financial_data(
-                player_name,
+                player_id,
                 financial_data,
                 in_game_date,
             )
         except Exception as e:
             logger.error(
-                "Failed to persist financial data for %s: %s",
-                player_name,
+                "Failed to persist financial data for player %s: %s",
+                player_id,
                 e,
                 exc_info=True,
             )
@@ -176,7 +184,7 @@ class PlayerService:
 
     def add_injury_record(
         self,
-        player_name: str,
+        player_id: int,
         injury_data: InjuryDataPayload,
     ) -> None:
         """Create and persist an injury record for a specific player.
@@ -185,35 +193,33 @@ class PlayerService:
         and wraps common backend validation failures into a persistence error.
 
         Args:
-            player_name (str): Name of the player for whom the injury is being recorded.
+            player_id (int): Id of the player for whom the injury is being recorded.
             injury_data (InjuryDataPayload): Dictionary of injury details captured from
                 the UI, including type, dates, and expected return.
 
         Raises:
-            IncompleteDataError: If player_name is blank or injury_data is empty.
+            IncompleteDataError: If injury_data is empty.
             DataPersistenceError: If the backend fails to validate or save the
                 injury record, including incorrect date formatting.
         """
         # Validate critical context before hitting the DataManager
-        if not player_name or not player_name.strip():
-            logger.error("Injury save aborted: Player name is missing.")
-            raise IncompleteDataError("Cannot save injury: No player selected.")
-
         if not injury_data:
-            logger.error("Injury save aborted: No data provided for %s.", player_name)
+            logger.error(
+                "Injury save aborted: No data provided for player %s.", player_id
+            )
             raise IncompleteDataError(
                 "Cannot save injury: Injury data fields are empty."
             )
 
-        logger.info("Initiating injury record save for player '%s'", player_name)
+        logger.info("Initiating injury record save for player %s", player_id)
 
         # Cross the Pydantic Boundary
         try:
-            self._data_manager.add_injury_record(player_name, injury_data)
+            self._data_manager.add_injury_record(player_id, injury_data)
         except Exception as e:
             logger.error(
-                "Failed to persist injury data for %s: %s",
-                player_name,
+                "Failed to persist injury data for player %s: %s",
+                player_id,
                 e,
                 exc_info=True,
             )
@@ -221,7 +227,7 @@ class PlayerService:
 
     def add_suspension_record(
         self,
-        player_name: str,
+        player_id: int,
         suspension_data: SuspensionDataPayload,
     ) -> None:
         """Create and persist a suspension record for a specific player.
@@ -231,80 +237,75 @@ class PlayerService:
         persistence error.
 
         Args:
-            player_name (str): Name of the player for whom the suspension is
+            player_id (int): Id of the player for whom the suspension is
                 being recorded.
             suspension_data (SuspensionDataPayload): Dictionary of suspension
                 details captured from the UI, including reason and matches out.
 
         Raises:
-            IncompleteDataError: If player_name is blank or suspension_data is
-                empty.
+            IncompleteDataError: If suspension_data is empty.
             DataPersistenceError: If the backend fails to validate or save the
                 suspension record, including incorrect date formatting.
         """
         # Validate critical context before hitting the DataManager
-        if not player_name or not player_name.strip():
-            logger.error("Suspension save aborted: Player name is missing.")
-            raise IncompleteDataError("Cannot save suspension: No player selected.")
-
         if not suspension_data:
             logger.error(
-                "Suspension save aborted: No data provided for %s.", player_name
+                "Suspension save aborted: No data provided for player %s.", player_id
             )
             raise IncompleteDataError(
                 "Cannot save suspension: Suspension data fields are empty."
             )
 
-        logger.info("Initiating suspension record save for player '%s'", player_name)
+        logger.info("Initiating suspension record save for player %s", player_id)
 
         # Cross the Pydantic Boundary
         try:
-            self._data_manager.add_suspension_record(player_name, suspension_data)
+            self._data_manager.add_suspension_record(player_id, suspension_data)
         except Exception as e:
             logger.error(
-                "Failed to persist suspension data for %s: %s",
-                player_name,
+                "Failed to persist suspension data for player %s: %s",
+                player_id,
                 e,
                 exc_info=True,
             )
             raise DataPersistenceError(f"Failed to save suspension data: {e}") from e
 
-    def sell_player(self, player_name: str, in_game_date: str) -> None:
+    def sell_player(self, player_id: int, in_game_date: str) -> None:
         """Record the sale of a player on a specific in-game date.
 
         Args:
-            player_name (str): Name of the player being marked as sold.
+            player_id (int): Id of the player concerned.
             in_game_date (str): In-game date when the sale occurs.
 
         Raises:
-            IncompleteDataError: If player name or in-game date is missing/blank.
+            IncompleteDataError: If the in-game date is missing/blank.
             DataPersistenceError: If DataManager fails to record the sale.
         """
         self._route_movement(
-            "sell player", self._data_manager.sell_player, player_name, in_game_date
+            "sell player", self._data_manager.sell_player, player_id, in_game_date
         )
 
-    def retire_player(self, player_name: str, in_game_date: str) -> None:
+    def retire_player(self, player_id: int, in_game_date: str) -> None:
         """Record a player retiring on a specific in-game date.
 
         Args:
-            player_name (str): Name of the player who is retiring.
+            player_id (int): Id of the player concerned.
             in_game_date (str): In-game date of the retirement.
 
         Raises:
-            IncompleteDataError: If player name or in-game date is missing/blank.
+            IncompleteDataError: If the in-game date is missing/blank.
             DataPersistenceError: If DataManager fails to record the retirement.
         """
         self._route_movement(
             "retire player",
             self._data_manager.retire_player,
-            player_name,
+            player_id,
             in_game_date,
         )
 
     def loan_out_player(
         self,
-        player_name: str,
+        player_id: int,
         in_game_date: str,
         length_seasons: float,
         wage_percentage: int,
@@ -312,139 +313,137 @@ class PlayerService:
         """Record a player being loaned out on a specific in-game date.
 
         Args:
-            player_name (str): Name of the player being sent out on loan.
+            player_id (int): Id of the player concerned.
             in_game_date (str): In-game date when the loan begins.
             length_seasons (float): Agreed loan length: 0.5, 1 or 2 seasons.
             wage_percentage (int): Share (0-100) of the wage the other club pays.
 
         Raises:
-            IncompleteDataError: If player name or in-game date is missing/blank.
+            IncompleteDataError: If the in-game date is missing/blank.
             DataPersistenceError: If the DataManager cannot record the loan.
         """
         self._route_movement(
             "loan out player",
-            lambda name, date: self._data_manager.loan_out_player(
-                name, date, length_seasons, wage_percentage
+            lambda pid, date: self._data_manager.loan_out_player(
+                pid, date, length_seasons, wage_percentage
             ),
-            player_name,
+            player_id,
             in_game_date,
         )
 
-    def return_loan_player(self, player_name: str, in_game_date: str) -> None:
+    def return_loan_player(self, player_id: int, in_game_date: str) -> None:
         """Record a loaned-out player returning on a specific in-game date.
 
         Args:
-            player_name (str): Name of the player being returned from loan.
+            player_id (int): Id of the player concerned.
             in_game_date (str): In-game date when the player returns.
 
         Raises:
-            IncompleteDataError: If player name or in-game date is missing/blank.
+            IncompleteDataError: If the in-game date is missing/blank.
             DataPersistenceError: If the DataManager cannot record the return.
         """
         self._route_movement(
             "return player from loan",
             self._data_manager.return_loan_player,
-            player_name,
+            player_id,
             in_game_date,
         )
 
-    def end_loan_in_player(self, player_name: str, in_game_date: str) -> None:
+    def end_loan_in_player(self, player_id: int, in_game_date: str) -> None:
         """Record a loan-in ending, with the player going back to their club.
 
         Args:
-            player_name (str): Name of the player whose loan is ending.
+            player_id (int): Id of the player concerned.
             in_game_date (str): In-game date when the loan ends.
 
         Raises:
-            IncompleteDataError: If player name or in-game date is missing/blank.
+            IncompleteDataError: If the in-game date is missing/blank.
             DataPersistenceError: If the DataManager cannot record the end of loan.
         """
         self._route_movement(
             "end player's loan",
             self._data_manager.end_loan_in_player,
-            player_name,
+            player_id,
             in_game_date,
         )
 
-    def buy_loaned_player(self, player_name: str, in_game_date: str) -> None:
+    def buy_loaned_player(self, player_id: int, in_game_date: str) -> None:
         """Record the permanent purchase of a player currently on loan to the club.
 
         Args:
-            player_name (str): Name of the loaned-in player being bought.
+            player_id (int): Id of the loaned-in player being bought.
             in_game_date (str): In-game date of the purchase.
 
         Raises:
-            IncompleteDataError: If player name or in-game date is missing/blank.
+            IncompleteDataError: If the in-game date is missing/blank.
             DataPersistenceError: If the DataManager cannot record the purchase.
         """
         self._route_movement(
             "buy loaned player",
             self._data_manager.buy_loaned_player,
-            player_name,
+            player_id,
             in_game_date,
         )
 
     def _route_movement(
         self,
         action: str,
-        record: Callable[[str, str], None],
-        player_name: str,
+        record: Callable[[int, str], None],
+        player_id: int,
         in_game_date: str,
     ) -> None:
         """Validate context, run a DataManager movement call and wrap failures."""
-        if not player_name or not player_name.strip():
-            logger.error("%s action aborted: No player name provided.", action)
-            raise IncompleteDataError(f"Cannot {action}: No player selected.")
-
         if not in_game_date or not in_game_date.strip():
             logger.error("%s action aborted: No in-game date provided.", action)
             raise IncompleteDataError(f"Cannot {action}: In-game date is required.")
 
-        logger.info("Routing request to %s: %s", action, player_name)
+        logger.info("Routing request to %s: player %s", action, player_id)
         try:
-            record(player_name, in_game_date)
+            record(player_id, in_game_date)
         except Exception as e:
-            logger.error("Failed to %s '%s': %s", action, player_name, e, exc_info=True)
+            logger.error(
+                "Failed to %s player %s: %s", action, player_id, e, exc_info=True
+            )
             raise DataPersistenceError(f"Failed to {action}: {e}") from e
 
-    def get_club_status(self, name: str) -> PlayerClubStatus | None:
+    def get_club_status(self, player_id: int) -> PlayerClubStatus | None:
         """Describe where a player stands with the club.
 
         Used to choose which transfer actions to offer for the selected player,
-        and to prompt before re-signing a player who has left. Unknown names
+        and to prompt before re-signing a player who has left. Unknown ids
         return None.
 
         Args:
-            name (str): Name of the player to look up.
+            player_id (int): Id of the player to look up.
 
         Returns:
             PlayerClubStatus | None: Status, scheduled loan end and departure date.
         """
         self._data_manager.refresh_players()
-        player = self._data_manager.find_player_by_name(name)
+        player = self._data_manager.find_player_by_id(player_id)
         if player is None:
             return None
-        status = player.club_status
-        left_on = (
-            player.date_sold
-            if status == "sold"
-            else player.date_left
-            if status in ("loan_in_ended", "retired")
-            else None
-        )
         return {
-            "status": status,
+            "status": player.club_status,
             "loan_end_date": player.scheduled_loan_end,
-            "left_on": left_on,
+            "left_on": self._left_on(player),
         }
 
+    @staticmethod
+    def _left_on(player: Player) -> datetime | None:
+        """Return the in-game date a departed player left, or None if still here."""
+        status = player.club_status
+        if status == "sold":
+            return player.date_sold
+        return player.date_left if status in ("loan_in_ended", "retired") else None
+
     def check_early_loan_end(
-        self, player_name: str, in_game_date: str
+        self, player_id: int, in_game_date: str
     ) -> datetime | None:
         """Return the scheduled loan end when ending the loan on a date is early.
 
         Args:
-            player_name (str): Name of the player whose loan would end.
+            player_id (int): Id of the player whose loan would end.
             in_game_date (str): In-game date the loan would end, UI or ISO format.
 
         Returns:
@@ -452,7 +451,7 @@ class PlayerService:
             None if it is on or after it, the end is unknown, or the player or
             date cannot be resolved.
         """
-        player = self._data_manager.find_player_by_name(player_name)
+        player = self._data_manager.find_player_by_id(player_id)
         if player is None:
             return None
         scheduled_end = player.scheduled_loan_end
@@ -464,16 +463,18 @@ class PlayerService:
             return None
         return scheduled_end if end_date < scheduled_end else None
 
-    def get_all_player_names(
+    def get_all_player_choices(
         self,
         only_outfield: bool = False,
         only_gk: bool = False,
         remove_on_loan: bool = False,
-    ) -> list[str]:
-        """Return a filtered, surname-sorted list of active player names.
+    ) -> list[PlayerChoice]:
+        """Return a filtered, surname-sorted list of active players to choose from.
 
         Syncs in-memory players with storage, applies loan and positional filters,
-        and produces a UI-ready list of display names.
+        and produces a UI-ready list of ids and display labels. A label is the
+        title-cased name, with position and age added only when several listed
+        players share that name (and the id as a last resort).
 
         Args:
             only_outfield (bool, optional): If True, include only non-goalkeepers
@@ -484,10 +485,9 @@ class PlayerService:
                 currently on loan. Defaults to False.
 
         Returns:
-            list[str]: A list of title-cased player names sorted by surname.
-                Returns an empty list when no players match the filters.
-                Blank names are handled safely by sorting them with an empty
-                surname key.
+            list[PlayerChoice]: Choices sorted by surname. Returns an empty list
+                when no players match the filters. Blank names are handled safely
+                by sorting them with an empty surname key.
         """
         # Ensure memory is synced with disk before building the list
         self._data_manager.refresh_players()
@@ -495,7 +495,7 @@ class PlayerService:
         if not self._data_manager.players:
             return []
 
-        # Filter out players who have left the club (sold, or loan ended)
+        # Filter out players who have left the club (sold, retired, loan ended)
         active_players = [
             player
             for player in self._data_manager.players
@@ -520,37 +520,140 @@ class PlayerService:
                 player for player in active_players if player.is_goalkeeper
             ]
 
-        # Extract and sort player names by surname
-        if active_players:
+        labels = self._player_labels(active_players)
 
-            def _surname_sort_key(name: str) -> tuple[str, str]:
-                parts = name.split()
-                surname = parts[-1] if parts else ""
-                return surname.casefold(), name.casefold()
+        def _surname_sort_key(player: Player) -> tuple[str, str, int]:
+            parts = player.name.split()
+            surname = parts[-1] if parts else ""
+            return surname.casefold(), player.name.casefold(), player.id
 
-            return sorted(
-                [player.name.title() for player in active_players],
-                key=_surname_sort_key,
-            )
-        return []
+        return [
+            {"id": player.id, "label": labels[player.id]}
+            for player in sorted(active_players, key=_surname_sort_key)
+        ]
 
-    def get_player_bio(self, name: str) -> PlayerBioDict | None:
-        """Return a lightweight bio snapshot for a single player by name.
+    @staticmethod
+    def _player_labels(players: list[Player]) -> dict[int, str]:
+        """Return a display label per player id.
+
+        A name held by one player is shown as the title-cased name. Players who
+        share a name are told apart by position: `Name (POS)`. Among those who
+        also share a position, by age: `Name (age)`. Among those who also share an
+        age, by nationality: `Name (Nationality)`. Players who match on all of
+        that keep the plain name: the id is never shown.
+        """
+        by_name: dict[str, list[Player]] = {}
+        for player in players:
+            by_name.setdefault(player.name.strip().casefold(), []).append(player)
+
+        labels: dict[int, str] = {}
+        for group in by_name.values():
+            for player in group:
+                name = player.name.title()
+                detail = PlayerService._discriminator(player, group)
+                labels[player.id] = f"{name} ({detail})" if detail else name
+        return labels
+
+    @staticmethod
+    def _discriminator(player: Player, same_name: list[Player]) -> str | None:
+        """Return the first detail that sets a player apart from others of a name.
+
+        Tries position, then age (among those sharing a position), then
+        nationality (among those sharing position and age). Returns None for a
+        player who is alone with their name, or who matches every other detail.
+        """
+        if len(same_name) == 1:
+            return None
+        first_position = player.positions[0] if player.positions else "?"
+        rivals = same_name
+        for value, of in (
+            (first_position, lambda p: p.positions[0] if p.positions else "?"),
+            (player.age, lambda p: p.age),
+            (player.nationality, lambda p: p.nationality),
+        ):
+            rivals = [p for p in rivals if of(p) == value]
+            if len(rivals) == 1:
+                return str(value)
+        return None
+
+    def find_identical_player(
+        self, name: str, position: str | None, age: int | None, nationality: str | None
+    ) -> PlayerNameMatch | None:
+        """Return the existing player who duplicates the given details, if any.
+
+        Used before adding a different player with a name that already exists:
+        a player who matches on name, position, age and nationality could not be
+        told apart from the new one, so adding them is refused.
+
+        Args:
+            name (str): The typed player name.
+            position (str | None): The player's position.
+            age (int | None): The player's age.
+            nationality (str | None): The player's nationality.
+
+        Returns:
+            PlayerNameMatch | None: The duplicated player (with status), or None.
+        """
+        self._data_manager.refresh_players()
+        twin = self._data_manager.find_identical_player(
+            name, position, age, nationality
+        )
+        if twin is None:
+            return None
+        return {
+            "id": twin.id,
+            "label": twin.name.title(),
+            "status": twin.club_status,
+            "left_on": self._left_on(twin),
+        }
+
+    def find_players_named(self, name: str) -> list[PlayerNameMatch]:
+        """Return the existing players, current or departed, who have this name.
+
+        Used by the add-player flow: a typed name that matches someone already in
+        the career needs the user to say whether this is an update, a re-signing
+        or a different player. Matching ignores case and surrounding spaces.
+
+        Args:
+            name (str): The typed player name.
+
+        Returns:
+            list[PlayerNameMatch]: Each match with a disambiguating label, its
+            current status and (for departed players) the date they left. Empty
+            when nobody has this name.
+        """
+        self._data_manager.refresh_players()
+        matches = self._data_manager.find_players_by_name(name)
+        labels = self._player_labels(matches)
+        return [
+            {
+                "id": player.id,
+                "label": labels[player.id],
+                "status": player.club_status,
+                "left_on": self._left_on(player),
+            }
+            for player in matches
+        ]
+
+    def get_player_bio(self, player_id: int) -> PlayerBioDict | None:
+        """Return a lightweight bio snapshot for a single player by id.
 
         Looks up the player in the DataManager and, if found, exposes key bio
         fields in a UI-friendly dictionary shape.
 
         Args:
-            name (str): Name of the player whose bio information is requested.
+            player_id (int): Id of the player whose bio information is requested.
 
         Returns:
-            PlayerBioDict | None: Dictionary containing age, height, weight,
+            PlayerBioDict | None: Dictionary containing id, age, height, weight,
             country, and positions for the player, or None if not found.
         """
-        player = self._data_manager.find_player_by_name(name)
+        player = self._data_manager.find_player_by_id(player_id)
         if player is None:
             return None
         return {
+            "id": player.id,
+            "name": player.name,
             "age": player.age,
             "height": player.height,
             "weight": player.weight,
@@ -558,7 +661,7 @@ class PlayerService:
             "positions": player.positions,
         }
 
-    def get_last_attribute_update_date(self, name: str) -> datetime | None:
+    def get_last_attribute_update_date(self, player_id: int) -> datetime | None:
         # sourcery skip: class-extract-method
         """Return the in-game date of the player's most recent attribute snapshot.
 
@@ -566,32 +669,32 @@ class PlayerService:
         update against the player's own history.
 
         Args:
-            name (str): Name of the player to look up.
+            player_id (int): Id of the player to look up.
 
         Returns:
             datetime | None: The in-game date of the player's most recent
             attribute snapshot, or None if the player doesn't exist or has no
             attribute history yet.
         """
-        player = self._data_manager.find_player_by_name(name)
+        player = self._data_manager.find_player_by_id(player_id)
         if player is None or player.current_attributes is None:
             return None
         return player.current_attributes.in_game_date
 
-    def has_financial_data(self, name: str) -> bool:
+    def has_financial_data(self, player_id: int) -> bool:
         """Return whether a player has at least one financial snapshot.
 
         Args:
-            name (str): Name of the player to look up.
+            player_id (int): Id of the player to look up.
 
         Returns:
             bool: True if the player has financial history; False if they have
             none or do not exist.
         """
-        player = self._data_manager.find_player_by_name(name)
+        player = self._data_manager.find_player_by_id(player_id)
         return player is not None and player.current_financials is not None
 
-    def get_last_financial_reference_date(self, name: str) -> datetime | None:
+    def get_last_financial_reference_date(self, player_id: int) -> datetime | None:
         """Return the best available reference date for a new financial snapshot.
 
         Prefers the player's most recent financial snapshot date. Falls back to
@@ -600,13 +703,13 @@ class PlayerService:
         existed in the save.
 
         Args:
-            name (str): Name of the player to look up.
+            player_id (int): Id of the player to look up.
 
         Returns:
             datetime | None: The reference in-game date, or None if the player
             doesn't exist or has neither financial nor attribute history yet.
         """
-        player = self._data_manager.find_player_by_name(name)
+        player = self._data_manager.find_player_by_id(player_id)
         if player is None:
             return None
         if player.current_financials is not None:
@@ -615,7 +718,7 @@ class PlayerService:
             return player.current_attributes.in_game_date
         return None
 
-    def get_injury_date_floor(self, name: str) -> datetime | None:
+    def get_injury_date_floor(self, player_id: int) -> datetime | None:
         """Return the earliest plausible in-game date for a new injury record.
 
         Prefers the player's most recent previous injury date, since they
@@ -624,13 +727,13 @@ class PlayerService:
         since a player can't be injured before they existed in the save.
 
         Args:
-            name (str): Name of the player to look up.
+            player_id (int): Id of the player to look up.
 
         Returns:
             datetime | None: The floor in-game date, or None if the player
             doesn't exist or has neither injury nor attribute history yet.
         """
-        player = self._data_manager.find_player_by_name(name)
+        player = self._data_manager.find_player_by_id(player_id)
         if player is None:
             return None
         if player.most_recent_injury is not None:
@@ -639,7 +742,7 @@ class PlayerService:
             return player.first_attribute_snapshot.in_game_date
         return None
 
-    def get_suspension_date_floor(self, name: str) -> datetime | None:
+    def get_suspension_date_floor(self, player_id: int) -> datetime | None:
         """Return the earliest plausible in-game date for a new suspension record.
 
         Prefers the player's most recent previous suspension date, since they
@@ -649,13 +752,13 @@ class PlayerService:
         the save.
 
         Args:
-            name (str): Name of the player to look up.
+            player_id (int): Id of the player to look up.
 
         Returns:
             datetime | None: The floor in-game date, or None if the player
             doesn't exist or has neither suspension nor attribute history yet.
         """
-        player = self._data_manager.find_player_by_name(name)
+        player = self._data_manager.find_player_by_id(player_id)
         if player is None:
             return None
         if player.most_recent_suspension is not None:

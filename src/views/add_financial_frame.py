@@ -192,8 +192,11 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
         self.player_dropdown.set_value("Click here to select player")
 
         # Pre-select a player queued by the add-player flow, if any
-        if queued_player := self.controller.consume_queued_financial_player():
-            self.player_dropdown.set_value(queued_player)
+        queued_id = self.controller.consume_queued_financial_player()
+        for label, player_id in getattr(self, "player_ids_by_label", {}).items():
+            if queued_id is not None and player_id == queued_id:
+                self.player_dropdown.set_value(label)
+                break
 
         self.in_game_date_entry.delete(0, "end")
         self.in_game_date_entry.configure(placeholder_text="dd/mm/yy")
@@ -210,9 +213,7 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
         reports success to the user, and navigates back to the player library.
         Validation failures short-circuit early with contextual UI feedback.
         """
-        player: str | None = self.resolve_selected_player_name(
-            self.player_dropdown_var.get()
-        )
+        player = self.resolve_selected_player(self.player_dropdown_var.get())
         if player is None:
             self.show_warning(
                 title="No Player Selected",
@@ -257,15 +258,21 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
 
         in_game_date: str = self.in_game_date_entry.get().strip()
         if not self.validate_in_game_date(
-            in_game_date, reference_kind="financial", player_name=player
+            in_game_date,
+            reference_kind="financial",
+            player_name=player["label"],
+            player_id=player["id"],
         ):
             return
 
         try:
-            logger.info(f"Validation passed. Saving financial data for {player}.")
-            self.controller.save_financial_data(player, ui_data, in_game_date)
+            logger.info(
+                f"Validation passed. Saving financial data for {player['label']}."
+            )
+            self.controller.save_financial_data(player["id"], ui_data, in_game_date)
             self.show_success(
-                "Data Saved", f"Financial details for {player} updated successfully."
+                "Data Saved",
+                f"Financial details for {player['label']} updated successfully.",
             )
             self.controller.show_frame(
                 self.controller.get_frame_class("PlayerLibraryFrame")

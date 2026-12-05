@@ -313,7 +313,7 @@ def test_add_or_update_player_updates_existing_player(
     loaded_data_manager: DataManager,
 ) -> None:
     """Calling add_or_update_player twice for the same player appends a new snapshot."""
-    loaded_data_manager.add_or_update_player(
+    player_id = loaded_data_manager.add_or_update_player(
         player_ui_data=_gk_player_data("David Raya"),
         position="GK",
         in_game_date="01/08/24",
@@ -327,10 +327,11 @@ def test_add_or_update_player_updates_existing_player(
         position="GK",
         in_game_date="01/09/24",
         is_gk=True,
+        player_id=player_id,
     )
 
     assert len(loaded_data_manager.players) == 1
-    player = loaded_data_manager.find_player_by_name("David Raya")
+    player = loaded_data_manager.find_player_by_id(player_id)
     assert player is not None
     assert len(player.attribute_history) == 2
 

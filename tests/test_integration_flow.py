@@ -10,7 +10,7 @@ def test_non_ocr_player_lifecycle_persists_across_reload(
     loaded_data_manager: DataManager, tmp_path: Path
 ) -> None:
     """Create a career and run player mutations without OCR dependencies."""
-    loaded_data_manager.add_or_update_player(
+    player_id = loaded_data_manager.add_or_update_player(
         player_ui_data={
             "name": "Giorgi Mamardashvili",
             "age": 23,
@@ -30,7 +30,7 @@ def test_non_ocr_player_lifecycle_persists_across_reload(
     )
 
     loaded_data_manager.add_financial_data(
-        player_name="Giorgi Mamardashvili",
+        player_id=player_id,
         financial_data={
             "wage": "50,000",
             "market_value": "25,000,000",
@@ -41,7 +41,7 @@ def test_non_ocr_player_lifecycle_persists_across_reload(
         in_game_date="05/08/24",
     )
     loaded_data_manager.add_injury_record(
-        player_name="Giorgi Mamardashvili",
+        player_id=player_id,
         injury_data={
             "in_game_date": "10/08/24",
             "injury_detail": "Sprained ankle",
@@ -50,7 +50,7 @@ def test_non_ocr_player_lifecycle_persists_across_reload(
         },
     )
     loaded_data_manager.add_suspension_record(
-        player_name="Giorgi Mamardashvili",
+        player_id=player_id,
         suspension_data={
             "in_game_date": "12/08/24",
             "reason": "Red Card",
@@ -58,13 +58,13 @@ def test_non_ocr_player_lifecycle_persists_across_reload(
         },
     )
 
-    loaded_data_manager.loan_out_player("Giorgi Mamardashvili", "13/08/24", 1, 50)
-    loaded_data_manager.return_loan_player("Giorgi Mamardashvili", "14/08/24")
-    loaded_data_manager.sell_player("Giorgi Mamardashvili", "15/08/24")
+    loaded_data_manager.loan_out_player(player_id, "13/08/24", 1, 50)
+    loaded_data_manager.return_loan_player(player_id, "14/08/24")
+    loaded_data_manager.sell_player(player_id, "15/08/24")
 
     reloaded = DataManager(project_root=tmp_path)
     assert reloaded.load_career("Valencia CF") is True
-    player = reloaded.find_player_by_name("Giorgi Mamardashvili")
+    player = reloaded.find_player_by_id(player_id)
 
     assert player is not None
     assert player.is_goalkeeper is True
@@ -79,7 +79,7 @@ def test_non_ocr_player_lifecycle_persists_across_reload(
 
 def test_selling_player_clears_loaned_flag(loaded_data_manager: DataManager) -> None:
     """Selling a loaned player should always clear the loaned status."""
-    loaded_data_manager.add_or_update_player(
+    player_id = loaded_data_manager.add_or_update_player(
         player_ui_data={
             "name": "Giorgi Mamardashvili",
             "age": 23,
@@ -98,13 +98,13 @@ def test_selling_player_clears_loaned_flag(loaded_data_manager: DataManager) -> 
         is_gk=True,
     )
 
-    loaded_data_manager.loan_out_player("Giorgi Mamardashvili", "10/08/24", 1, 50)
-    player = loaded_data_manager.find_player_by_name("Giorgi Mamardashvili")
+    loaded_data_manager.loan_out_player(player_id, "10/08/24", 1, 50)
+    player = loaded_data_manager.find_player_by_id(player_id)
     assert player is not None
     assert player.loaned is True
 
-    loaded_data_manager.sell_player("Giorgi Mamardashvili", "15/08/24")
-    player = loaded_data_manager.find_player_by_name("Giorgi Mamardashvili")
+    loaded_data_manager.sell_player(player_id, "15/08/24")
+    player = loaded_data_manager.find_player_by_id(player_id)
     assert player is not None
     assert player.sold is True
     assert player.loaned is False

@@ -46,25 +46,33 @@ def _payload(name: str, in_game_date: str) -> dict[str, Any]:
     }
 
 
+def _id(dm: DataManager, name: str) -> int:
+    """Return the id of the one player with this name."""
+    players = dm.find_players_by_name(name)
+    assert len(players) == 1
+    return players[0].id
+
+
 def _add(
     dm: DataManager,
     name: str,
     in_game_date: str,
     signing: PlayerSigningPayload | None = None,
 ) -> None:
+    """Save a keeper: a new player first time, the same record afterwards."""
+    existing = dm.find_players_by_name(name)
     dm.add_or_update_player(
         player_ui_data=_payload(name, in_game_date),
         position="GK",
         in_game_date=in_game_date,
         is_gk=True,
         signing=signing,
+        player_id=existing[0].id if existing else None,
     )
 
 
 def _player(dm: DataManager, name: str) -> Player:
-    player = dm.find_player_by_name(name)
-    assert player is not None
-    return player
+    return dm.find_players_by_name(name)[0]
 
 
 def _kinds(player: Player) -> list[str]:
@@ -76,7 +84,9 @@ def loaned_pair_dm(loaded_data_manager: DataManager) -> DataManager:
     """Return a career with one loan in and one loan out, both from 15/08/24."""
     _add(loaded_data_manager, LOANEE, "15/08/24", signing=_loan_in(1.0))
     _add(loaded_data_manager, OTHER, "15/08/24")
-    loaded_data_manager.loan_out_player(OTHER, "15/08/24", 1, 50)
+    loaded_data_manager.loan_out_player(
+        _id(loaded_data_manager, OTHER), "15/08/24", 1, 50
+    )
     _add(loaded_data_manager, "Third Keeper", "15/08/24")
     return loaded_data_manager
 
@@ -148,7 +158,9 @@ def test_loan_out_records_length_and_wage_percentage(
 ) -> None:
     """A loan out stores both the length and the other club's wage share."""
     _add(loaded_data_manager, OTHER, "15/08/24")
-    loaded_data_manager.loan_out_player(OTHER, "01/09/24", 1, 80)
+    loaded_data_manager.loan_out_player(
+        _id(loaded_data_manager, OTHER), "01/09/24", 1, 80
+    )
 
     loan = _player(loaded_data_manager, OTHER).movement_history[-1]
     assert loan.kind == "loaned_out"
@@ -160,7 +172,7 @@ def test_loan_out_needs_a_wage_percentage(loaded_data_manager: DataManager) -> N
     _add(loaded_data_manager, OTHER, "15/08/24")
     with pytest.raises(ValueError, match="wage percentage"):
         loaded_data_manager._record_movement(
-            OTHER,
+            _id(loaded_data_manager, OTHER),
             kind="loaned_out",
             in_game_date="01/09/24",
             loan_length_seasons=1,
@@ -228,7 +240,7 @@ def test_legacy_undated_loan_has_no_scheduled_end() -> None:
     assert player.scheduled_loan_end is None
     assert (
         DataPlayerService().find_expired_loans(
-            players=[player], as_of=datetime(2099, 1, 1), exclude_names=set()
+            players=[player], as_of=datetime(2099, 1, 1), exclude_ids=set()
         )
         == []
     )
@@ -239,10 +251,14 @@ def test_movement_dated_before_the_last_one_is_rejected(
 ) -> None:
     """A new movement cannot be dated earlier than the last recorded one."""
     _add(loaded_data_manager, OTHER, "15/08/24")
-    loaded_data_manager.loan_out_player(OTHER, "01/09/24", 1, 50)
+    loaded_data_manager.loan_out_player(
+        _id(loaded_data_manager, OTHER), "01/09/24", 1, 50
+    )
 
     with pytest.raises(ValueError, match="before their last recorded movement"):
-        loaded_data_manager.return_loan_player(OTHER, "01/08/24")
+        loaded_data_manager.return_loan_player(
+            _id(loaded_data_manager, OTHER), "01/08/24"
+        )
 
 
 def test_loan_out_requires_a_length(loaded_data_manager: DataManager) -> None:
@@ -250,7 +266,7 @@ def test_loan_out_requires_a_length(loaded_data_manager: DataManager) -> None:
     _add(loaded_data_manager, OTHER, "15/08/24")
     with pytest.raises(ValueError, match="loan length"):
         loaded_data_manager._record_movement(
-            OTHER, kind="loaned_out", in_game_date="01/09/24"
+            _id(loaded_data_manager, OTHER), kind="loaned_out", in_game_date="01/09/24"
         )
 
 
@@ -261,7 +277,7 @@ def test_loan_out_requires_a_length(loaded_data_manager: DataManager) -> None:
 
 def _financial(dm: DataManager, name: str, date: str) -> None:
     dm.add_financial_data(
-        player_name=name,
+        player_id=_id(dm, name),
         financial_data={
             "wage": "50,000",
             "market_value": "5,000,000",
@@ -275,7 +291,7 @@ def _financial(dm: DataManager, name: str, date: str) -> None:
 
 def _injury(dm: DataManager, name: str, date: str) -> None:
     dm.add_injury_record(
-        player_name=name,
+        player_id=_id(dm, name),
         injury_data={
             "in_game_date": date,
             "injury_detail": "Sprained ankle",
@@ -287,7 +303,7 @@ def _injury(dm: DataManager, name: str, date: str) -> None:
 
 def _suspension(dm: DataManager, name: str, date: str) -> None:
     dm.add_suspension_record(
-        player_name=name,
+        player_id=_id(dm, name),
         suspension_data={"in_game_date": date, "reason": "Red Card", "matches_out": 3},
     )
 
@@ -297,7 +313,7 @@ def _attributes(dm: DataManager, name: str, date: str) -> None:
 
 
 def _sale(dm: DataManager, name: str, date: str) -> None:
-    dm.sell_player(name, date)
+    dm.sell_player(_id(dm, name), date)
 
 
 def _match(dm: DataManager, _name: str, date: str) -> None:
@@ -405,7 +421,9 @@ def test_loan_out_returns_automatically(loaded_data_manager: DataManager) -> Non
     """A loaned-out player comes back on their scheduled return date."""
     _add(loaded_data_manager, LOANEE, "01/08/24")
     _add(loaded_data_manager, OTHER, "01/08/24")
-    loaded_data_manager.loan_out_player(LOANEE, "15/08/24", 0.5, 30)
+    loaded_data_manager.loan_out_player(
+        _id(loaded_data_manager, LOANEE), "15/08/24", 0.5, 30
+    )
 
     _financial(loaded_data_manager, OTHER, "05/01/25")
 
@@ -452,7 +470,7 @@ def test_auto_ended_loanee_can_be_loaned_in_again(squad: DataManager) -> None:
 
 def test_re_signing_before_the_loan_end_date_is_rejected(squad: DataManager) -> None:
     """The chronology guard stops a signing dated before the loan ended."""
-    squad.end_loan_in_player(LOANEE, "01/06/25")
+    squad.end_loan_in_player(_id(squad, LOANEE), "01/06/25")
     with pytest.raises(ValueError, match="before their last recorded movement"):
         _add(squad, LOANEE, "01/05/25", signing={"kind": "signed"})
 
@@ -465,38 +483,42 @@ def test_re_signing_before_the_loan_end_date_is_rejected(squad: DataManager) -> 
 def test_club_status_for_each_kind_of_player(squad: DataManager) -> None:
     """get_club_status reports status, scheduled end and departure date."""
     service = AppPlayerService(squad)
-    squad.loan_out_player(OTHER, "01/09/24", 0.5, 30)
+    squad.loan_out_player(_id(squad, OTHER), "01/09/24", 0.5, 30)
 
-    assert service.get_club_status(LOANEE) == {
+    assert service.get_club_status(_id(squad, LOANEE)) == {
         "status": "loaned_in",
         "loan_end_date": datetime(2025, 7, 2),
         "left_on": None,
     }
-    other = service.get_club_status(OTHER)
+    other = service.get_club_status(_id(squad, OTHER))
     assert other is not None
     assert other["status"] == "loaned_out"
     assert other["loan_end_date"] == datetime(2025, 1, 1)
 
-    squad.end_loan_in_player(LOANEE, "01/06/25")
-    ended = service.get_club_status(LOANEE)
+    squad.end_loan_in_player(_id(squad, LOANEE), "01/06/25")
+    ended = service.get_club_status(_id(squad, LOANEE))
     assert ended is not None
     assert ended["status"] == "loan_in_ended"
     assert ended["left_on"] == datetime(2025, 6, 1)
-    assert service.get_club_status("Nobody Here") is None
+    assert service.get_club_status(9999) is None
 
 
 def test_owned_player_status(loaded_data_manager: DataManager) -> None:
     """A permanent player has no loan end date."""
     _add(loaded_data_manager, OTHER, "15/08/24")
-    status = AppPlayerService(loaded_data_manager).get_club_status(OTHER)
+    status = AppPlayerService(loaded_data_manager).get_club_status(
+        _id(loaded_data_manager, OTHER)
+    )
     assert status == {"status": "owned", "loan_end_date": None, "left_on": None}
 
 
 def test_sold_player_status(loaded_data_manager: DataManager) -> None:
     """A sold player reports when they were sold."""
     _add(loaded_data_manager, OTHER, "15/08/24")
-    loaded_data_manager.sell_player(OTHER, "01/09/24")
-    status = AppPlayerService(loaded_data_manager).get_club_status(OTHER)
+    loaded_data_manager.sell_player(_id(loaded_data_manager, OTHER), "01/09/24")
+    status = AppPlayerService(loaded_data_manager).get_club_status(
+        _id(loaded_data_manager, OTHER)
+    )
     assert status == {
         "status": "sold",
         "loan_end_date": None,
@@ -516,7 +538,10 @@ def test_early_loan_end_is_flagged(
     squad: DataManager, date: str, expected: datetime
 ) -> None:
     """Ending a loan before its scheduled end returns that end date."""
-    assert AppPlayerService(squad).check_early_loan_end(LOANEE, date) == expected
+    assert (
+        AppPlayerService(squad).check_early_loan_end(_id(squad, LOANEE), date)
+        == expected
+    )
 
 
 @pytest.mark.parametrize("date", ["02/07/25", "15/07/25", "not a date"])
@@ -524,7 +549,9 @@ def test_on_time_or_unparseable_loan_end_is_not_flagged(
     squad: DataManager, date: str
 ) -> None:
     """On or after the end date (or an unreadable date) raises no warning."""
-    assert AppPlayerService(squad).check_early_loan_end(LOANEE, date) is None
+    assert (
+        AppPlayerService(squad).check_early_loan_end(_id(squad, LOANEE), date) is None
+    )
 
 
 def test_early_loan_end_for_players_without_a_loan_is_none(
@@ -532,12 +559,12 @@ def test_early_loan_end_for_players_without_a_loan_is_none(
 ) -> None:
     """Owned and unknown players have no scheduled end to compare with."""
     service = AppPlayerService(squad)
-    assert service.check_early_loan_end(OTHER, "01/01/25") is None
-    assert service.check_early_loan_end("Nobody Here", "01/01/25") is None
+    assert service.check_early_loan_end(_id(squad, OTHER), "01/01/25") is None
+    assert service.check_early_loan_end(9999, "01/01/25") is None
 
 
 # ---------------------------------------------------------------------------
-# Re-sign prompt (view mixin, driven through a stand-in host)
+# Player-already-exists prompt (view mixin, driven through a stand-in host)
 # ---------------------------------------------------------------------------
 
 
@@ -552,72 +579,203 @@ class _Var:
         return self._value
 
 
+def _match(
+    player_id: int, label: str, status: str, left_on: datetime | None = None
+) -> dict[str, Any]:
+    return {"id": player_id, "label": label, "status": status, "left_on": left_on}
+
+
+_SOLD = _match(5, "Some Player", "sold", datetime(2024, 8, 15))
+_AT_CLUB = _match(6, "Some Player", "owned")
+
+
 def _host(
-    club_status: dict[str, Any] | None,
+    matches: list[dict[str, Any]],
     answer: str | None,
     *,
     loan: bool = False,
+    wage: str = "40",
+    twin: dict[str, Any] | None = None,
 ) -> SimpleNamespace:
+    """Build a stand-in view host and record what it was asked."""
     staged: list[Any] = []
+    staged_ids: list[Any] = []
+    prompts: list[dict[str, Any]] = []
+    errors: list[tuple[Any, ...]] = []
+
+    def show_warning(**kwargs: Any) -> str | None:
+        prompts.append(kwargs)
+        return answer
+
     controller = SimpleNamespace(
-        get_player_club_status=lambda _name: club_status,
+        find_players_named=lambda _name: matches,
+        find_identical_player=lambda *_details: twin,
         buffer_player_signing=staged.append,
+        buffer_player_id=staged_ids.append,
     )
-    return SimpleNamespace(
+    host = SimpleNamespace(
         controller=controller,
         staged=staged,
+        staged_ids=staged_ids,
+        prompts=prompts,
+        errors=errors,
         loan_in_var=_Var(loan),
-        loan_wage_entry=_Var("40"),
+        loan_wage_entry=_Var(wage),
         loan_length_var=_Var("2 seasons"),
-        show_warning=lambda **_kwargs: answer,
-        show_error=lambda *_args: None,
+        show_warning=show_warning,
+        show_error=lambda *args: errors.append(args),
     )
-
-
-_SOLD = {
-    "status": "sold",
-    "loan_end_date": None,
-    "left_on": datetime(2024, 8, 15),
-}
-
-
-def test_declining_the_re_sign_prompt_cancels_and_clears_staged_signing() -> None:
-    """Cancel stops the save and discards any signing staged earlier."""
-    host = _host(_SOLD, "Cancel")
-
-    result = PlayerSigningMixin.resolve_signing(host, "Some Player", False)
-
-    assert result == (False, None)
-    assert host.staged == [None]
-
-
-def test_confirming_the_re_sign_prompt_signs_permanently() -> None:
-    """Confirming re-signs the player permanently when no loan is ticked."""
-    host = _host(_SOLD, "Re-sign Player")
-    assert PlayerSigningMixin.resolve_signing(host, "Some Player", False) == (
-        True,
-        {"kind": "signed"},
+    host._refuse_duplicate = lambda *details: PlayerSigningMixin._refuse_duplicate(
+        host, *details
     )
-
-
-def test_confirming_the_re_sign_prompt_with_a_loan_ticked_loans_them_in() -> None:
-    """Ticking 'joining on loan' re-signs the player on loan with the entered terms."""
-    host = _host(_SOLD, "Re-sign Player", loan=True)
-    assert PlayerSigningMixin.resolve_signing(host, "Some Player", False) == (
-        True,
-        {
-            "kind": "loaned_in",
-            "loan_length_seasons": 2.0,
-            "loan_wage_percentage": 40,
-        },
+    host._read_loan_signing = lambda existing: PlayerSigningMixin._read_loan_signing(
+        host, existing
     )
+    return host
 
 
-def test_no_prompt_for_a_player_still_at_the_club() -> None:
-    """A typed name for someone at the club continues without a prompt."""
-    owned = {"status": "owned", "loan_end_date": None, "left_on": None}
-    host = _host(owned, "Cancel")
-    assert PlayerSigningMixin.resolve_signing(host, "Some Player", False) == (
+def _resolve(
+    host: SimpleNamespace, selected: dict[str, Any] | None = None, **details: Any
+) -> tuple[bool, int | None, Any]:
+    return PlayerSigningMixin.resolve_signing(host, "Some Player", selected, **details)
+
+
+def test_a_dropdown_selection_updates_that_player_without_a_prompt() -> None:
+    """Picking from the dropdown names the player by id and asks nothing."""
+    host = _host([_AT_CLUB], "Cancel")
+
+    result = _resolve(host, {"id": 6, "label": "Some Player"})
+
+    assert result == (True, 6, None)
+    assert host.prompts == []
+
+
+def test_a_new_name_continues_as_a_new_player_without_a_prompt() -> None:
+    """A typed name nobody has needs no confirmation."""
+    host = _host([], "Cancel")
+
+    assert _resolve(host) == (True, None, None)
+    assert host.prompts == []
+
+
+def test_a_new_name_with_a_loan_ticked_signs_them_on_loan() -> None:
+    """A brand-new player can join on loan."""
+    host = _host([], None, loan=True)
+
+    assert _resolve(host) == (
         True,
         None,
+        {"kind": "loaned_in", "loan_length_seasons": 2.0, "loan_wage_percentage": 40},
     )
+
+
+def test_cancelling_the_prompt_stops_and_clears_anything_staged() -> None:
+    """Cancel stops the save and discards any signing and id staged earlier."""
+    host = _host([_SOLD], "Cancel")
+
+    assert _resolve(host) == (False, None, None)
+    assert host.staged == [None]
+    assert host.staged_ids == [None]
+
+
+def test_closing_the_prompt_is_treated_as_cancel() -> None:
+    """A dismissed dialog (no answer) cancels rather than guessing."""
+    host = _host([_SOLD], None)
+
+    assert _resolve(host) == (False, None, None)
+
+
+def test_the_prompt_lists_each_existing_player_with_their_status() -> None:
+    """The prompt offers cancel, add as new, and one option per existing player."""
+    host = _host([_AT_CLUB, _SOLD], "Cancel")
+
+    _resolve(host)
+
+    prompt = host.prompts[0]
+    assert prompt["options"] == [
+        "Cancel",
+        "Add as a different player",
+        "Update Some Player",
+        "Re-sign Some Player",
+    ]
+    assert "at the club" in prompt["message"]
+    assert "sold on 15/08/24" in prompt["message"]
+    assert "already exists" in prompt["message"]
+
+
+def test_updating_an_existing_player_returns_their_id() -> None:
+    """Choosing 'Update' for someone at the club updates that record."""
+    host = _host([_AT_CLUB], "Update Some Player")
+
+    assert _resolve(host) == (True, 6, None)
+
+
+def test_re_signing_a_departed_player_signs_them_permanently() -> None:
+    """Choosing 'Re-sign' re-signs under the same id when no loan is ticked."""
+    host = _host([_SOLD], "Re-sign Some Player")
+
+    assert _resolve(host) == (True, 5, {"kind": "signed"})
+
+
+def test_re_signing_with_a_loan_ticked_loans_them_in() -> None:
+    """Ticking 'joining on loan' re-signs the player on loan with the terms."""
+    host = _host([_SOLD], "Re-sign Some Player", loan=True)
+
+    assert _resolve(host) == (
+        True,
+        5,
+        {"kind": "loaned_in", "loan_length_seasons": 2.0, "loan_wage_percentage": 40},
+    )
+
+
+def test_adding_as_a_new_player_creates_a_different_player() -> None:
+    """'Add as a different player' leaves the id empty even though the name exists."""
+    host = _host([_AT_CLUB], "Add as a different player")
+
+    assert _resolve(host) == (True, None, None)
+
+
+def test_a_different_player_identical_in_every_detail_is_refused() -> None:
+    """'Add as a different player' is refused, with an error and nothing staged."""
+    host = _host([_AT_CLUB], "Add as a different player", twin=_AT_CLUB)
+
+    result = _resolve(host, position="CB", age=30, nationality="England")
+
+    assert result == (False, None, None)
+    assert len(host.errors) == 1
+    title, message = host.errors[0]
+    assert title == "Duplicate Player"
+    assert "same name, position, age and nationality" in message
+    assert "Change at least one of those details" in message
+    assert host.staged == [None]
+    assert host.staged_ids == [None]
+
+
+def test_a_different_player_who_differs_in_a_detail_is_allowed() -> None:
+    """With no identical player, 'Add as a different player' goes ahead."""
+    host = _host([_AT_CLUB], "Add as a different player", twin=None)
+
+    assert _resolve(host, position="ST", age=19, nationality="England") == (
+        True,
+        None,
+        None,
+    )
+    assert host.errors == []
+
+
+def test_updating_someone_at_the_club_with_a_loan_ticked_is_an_error() -> None:
+    """Loan details only apply to a new or departed player."""
+    host = _host([_AT_CLUB], "Update Some Player", loan=True)
+
+    assert _resolve(host) == (False, None, None)
+    assert len(host.errors) == 1
+
+
+@pytest.mark.parametrize("wage", ["", "abc", "101", "-1"])
+def test_an_invalid_loan_wage_is_rejected_before_anything_else(wage: str) -> None:
+    """A bad wage share stops the save without prompting."""
+    host = _host([_SOLD], "Re-sign Some Player", loan=True, wage=wage)
+
+    assert _resolve(host) == (False, None, None)
+    assert host.prompts == []
+    assert len(host.errors) == 1

@@ -66,16 +66,40 @@ def test_old_save_accepts_a_suspension_and_changes_nothing_else(
     # Dated before any career begins: a later date would (correctly) also end
     # every loan whose scheduled end has passed, which changes other players.
     manager.add_suspension_record(
-        target.name,
+        target.id,
         {"in_game_date": "01/01/20", "reason": "Red Card", "matches_out": 3},
     )
 
     reloaded = DataManager(project_root=manager.project_root)
     assert reloaded.load_career(career.club) is True
-    updated = reloaded.find_player_by_name(target.name)
+    updated = reloaded.find_player_by_id(target.id)
     assert updated is not None
     assert len(updated.suspension_history) == 1
     assert updated.suspension_history[0].matches_out == 3
     others_after = [p.model_dump() for p in reloaded.players if p.id != target.id]
     assert others_after == others_before
     assert len(reloaded.matches) == len(manager.matches)
+
+
+def test_real_careers_list_distinct_players_for_selection(
+    career_name: str,
+    careers: dict[str, CareerRecords],
+    build_career_project: ProjectBuilder,
+) -> None:
+    """Every career yields one dropdown choice per active player, with unique labels.
+
+    Players are identified by id, so two players sharing a name must still be told
+    apart in a dropdown; this guards the label rule against real data.
+    """
+    from src.services.app.player_service import PlayerService as AppPlayerService
+
+    career = careers[career_name]
+    manager = build_career_project(career_name)
+    assert manager.load_career(career.club) is True
+
+    choices = AppPlayerService(manager).get_all_player_choices()
+
+    active = [p for p in manager.players if p.is_active_at_club]
+    assert sorted(choice["id"] for choice in choices) == sorted(p.id for p in active)
+    labels = [choice["label"] for choice in choices]
+    assert len(set(labels)) == len(labels)

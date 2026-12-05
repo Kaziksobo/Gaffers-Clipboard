@@ -10,6 +10,7 @@ import logging
 
 import customtkinter as ctk
 
+from src.contracts.backend import PlayerChoice
 from src.contracts.ui import (
     AddOutfieldFrame1ControllerProtocol,
     BaseViewThemeProtocol,
@@ -287,10 +288,11 @@ class AddOutfieldFrame1(
         without making any changes.
 
         Args:
-            name (str): Display name selected in the player dropdown.
+            name (str): Display label selected in the player dropdown.
         """
         self.set_signing_available(False)
-        bio = self.controller.get_player_bio(name)
+        selected = self.resolve_selected_player(name)
+        bio = self.controller.get_player_bio(selected["id"]) if selected else None
         if bio is None:
             return
         self.position_entry.delete(0, "end")
@@ -343,10 +345,12 @@ class AddOutfieldFrame1(
             "Position",
             "",
         ]
-        player_name_dropdown: str | None = self.resolve_selected_player_name(
-            self.player_dropdown_var.get()
+        selected = self.resolve_selected_player(self.player_dropdown_var.get())
+        ui_data["name"] = (
+            self._selected_player_name(selected)
+            if selected is not None
+            else self.name_entry.get().strip() or None
         )
-        ui_data["name"] = player_name_dropdown or self.name_entry.get().strip() or None
 
         if ui_data["name"] is None:
             self.show_error(
@@ -355,16 +359,12 @@ class AddOutfieldFrame1(
             return
         player_name: str = str(ui_data["name"])
 
-        is_existing_player = player_name_dropdown is not None
+        is_existing_player = selected is not None
 
         country: str = self.country_entry.get().strip()
         ui_data["country"] = country if country not in invalid_fields else None
 
         in_game_date: str = self.in_game_date_entry.get().strip()
-        if not self.validate_in_game_date(
-            in_game_date, reference_kind="attribute", player_name=player_name
-        ):
-            return
         ui_data["in_game_date"] = in_game_date
 
         ui_data["height"] = self._get_height(invalid_fields)
@@ -391,12 +391,35 @@ class AddOutfieldFrame1(
         if not self._validate_required_fields(ui_data, is_existing_player):
             return
 
-        proceed, signing = self.resolve_signing(player_name, is_existing_player)
+        proceed, player_id, signing = self.resolve_signing(
+            player_name,
+            selected,
+            position=ui_data["position"],
+            age=age_raw,
+            nationality=country if country not in invalid_fields else None,
+        )
         if not proceed:
             return
+
+        # The date is checked against the chosen player's own history, so it
+        # waits until we know who this is.
+        if not self.validate_in_game_date(
+            in_game_date,
+            reference_kind="attribute",
+            player_name=player_name,
+            player_id=player_id,
+        ):
+            return
+
+        self.controller.buffer_player_id(player_id)
         self.controller.buffer_player_signing(signing)
 
         self._buffer_and_transition(ui_data)
+
+    def _selected_player_name(self, selected: PlayerChoice) -> str:
+        """Return the real name of a dropdown selection (its label may add detail)."""
+        bio = self.controller.get_player_bio(selected["id"])
+        return bio["name"] if bio else selected["label"]
 
     def _get_height(self, invalid_fields: list[str]) -> str | None:
         """Validate and normalize the height field if the user provided one.

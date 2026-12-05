@@ -134,19 +134,60 @@ class PlayerService:
             weight=weight,
         )
 
-    def find_player_by_name(self, players: list[Player], name: str) -> Player | None:
-        """Find a player by name (case-insensitive) within a provided players list.
+    @staticmethod
+    def find_player_by_id(players: list[Player], player_id: int) -> Player | None:
+        """Find a player by id within a provided players list.
 
-        This helper is pure and performs no I/O. It mirrors DataManager's
-        previous behavior but allows the search logic to be unit-tested.
+        This helper is pure and performs no I/O.
         """
-        if not name or not name.strip():
+        return next((player for player in players if player.id == player_id), None)
+
+    @staticmethod
+    def find_identical_player(
+        players: list[Player],
+        *,
+        name: str,
+        position: str | None,
+        age: int | None,
+        nationality: str | None,
+    ) -> Player | None:
+        """Find a player who matches on name, position, age and nationality.
+
+        Two players who agree on all four are indistinguishable to the user, so a
+        new player may not duplicate one. Name and nationality ignore case and
+        surrounding spaces; the position matches any position the existing player
+        is listed with. A missing position, age or nationality matches nobody.
+        Pure, no I/O.
+        """
+        if position is None or age is None or not nationality or not name.strip():
             return None
-        name_norm = name.strip().lower()
+        name_norm = name.strip().casefold()
+        nation_norm = nationality.strip().casefold()
         return next(
-            (player for player in players if player.name.strip().lower() == name_norm),
+            (
+                player
+                for player in players
+                if player.name.strip().casefold() == name_norm
+                and player.age == age
+                and player.nationality.strip().casefold() == nation_norm
+                and position in player.positions
+            ),
             None,
         )
+
+    @staticmethod
+    def find_players_by_name(players: list[Player], name: str) -> list[Player]:
+        """Find every player whose name matches (case-insensitive, trimmed).
+
+        Names are not unique, so this returns all matches, in list order. A blank
+        name matches nobody. Pure, no I/O.
+        """
+        if not name or not name.strip():
+            return []
+        name_norm = name.strip().lower()
+        return [
+            player for player in players if player.name.strip().lower() == name_norm
+        ]
 
     def build_attribute_snapshot(
         self,
@@ -313,17 +354,17 @@ class PlayerService:
         self,
         *,
         players: list[Player],
-        player_name: str,
+        player_id: int,
         action_description: str,
     ) -> Player:
-        """Return an existing player by name or raise a context-rich error.
+        """Return an existing player by id or raise a context-rich error.
 
         Raises:
             ValueError: If the player cannot be found in the provided list.
         """
-        existing_player = self.find_player_by_name(players, player_name)
+        existing_player = self.find_player_by_id(players, player_id)
         if existing_player is None:
-            message = f"Player '{player_name}' not found. Cannot {action_description}."
+            message = f"Player {player_id} not found. Cannot {action_description}."
             logger.warning(message)
             raise ValueError(message)
 
@@ -492,7 +533,7 @@ class PlayerService:
         *,
         players: list[Player],
         as_of: datetime,
-        exclude_names: set[str],
+        exclude_ids: set[int],
     ) -> list[tuple[Player, PlayerMovement]]:
         """Pick players whose loan has run out, with the movement that ends it.
 
@@ -504,18 +545,17 @@ class PlayerService:
         Args:
             players (list[Player]): Players to check.
             as_of (datetime): In-game date of the update that triggered the check.
-            exclude_names (set[str]): Names (any case) to skip, e.g. the player
-                the triggering update is about.
+            exclude_ids (set[int]): Ids of players to skip, e.g. the player the
+                triggering update is about.
 
         Returns:
             list[tuple[Player, PlayerMovement]]: Each expired player and the
             movement to apply to them.
         """
-        excluded = {name.strip().lower() for name in exclude_names}
         expired: list[tuple[Player, PlayerMovement]] = []
         for player in players:
             end = player.scheduled_loan_end
-            if end is None or end > as_of or player.name.strip().lower() in excluded:
+            if end is None or end > as_of or player.id in exclude_ids:
                 continue
             kind: MovementKind = (
                 "loan_in_ended" if player.is_loaned_in else "loan_return"

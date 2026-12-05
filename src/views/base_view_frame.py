@@ -1007,6 +1007,7 @@ class BaseViewFrame(ctk.CTkFrame):
         disallow_older_than_last: bool = False,
         reference_kind: DateReferenceKind | None = None,
         player_name: str | None = None,
+        player_id: int | None = None,
         check_injury_floor: bool = False,
         check_suspension_floor: bool = False,
         check_career_floor: bool = True,
@@ -1039,10 +1040,12 @@ class BaseViewFrame(ctk.CTkFrame):
             reference_kind (DateReferenceKind | None): The kind of record being
                 dated, used to pick the right plausibility reference and
                 tolerance. None skips the plausibility check entirely.
-            player_name (str | None): The player this date concerns, when
+            player_name (str | None): Display name of the player this date
+                concerns, used in warning messages.
+            player_id (int | None): Id of the player this date concerns, when
                 `reference_kind` needs player-specific history (attribute,
                 financial), or `check_injury_floor`/`check_suspension_floor`
-                is set.
+                is set. None (a new player) has no history to compare with.
             check_injury_floor (bool): If True, warn when the date is before
                 the player's most recent injury or earliest attribute snapshot.
             check_suspension_floor (bool): If True, warn when the date is
@@ -1066,17 +1069,17 @@ class BaseViewFrame(ctk.CTkFrame):
             return False
 
         if reference_kind is not None and not self._check_date_plausibility(
-            date_str, parsed, reference_kind, player_name
+            date_str, parsed, reference_kind, player_name, player_id
         ):
             return False
 
         if check_injury_floor and not self._check_injury_date_floor(
-            date_str, parsed, player_name
+            date_str, parsed, player_name, player_id
         ):
             return False
 
         if check_suspension_floor and not self._check_suspension_date_floor(
-            date_str, parsed, player_name
+            date_str, parsed, player_name, player_id
         ):
             return False
 
@@ -1138,7 +1141,10 @@ class BaseViewFrame(ctk.CTkFrame):
         return True
 
     def _resolve_plausibility_reference(
-        self, reference_kind: DateReferenceKind, player_name: str | None
+        self,
+        reference_kind: DateReferenceKind,
+        player_name: str | None,
+        player_id: int | None,
     ) -> tuple[datetime | None, str]:
         """Resolve the comparison date and label used for a plausibility check.
 
@@ -1148,7 +1154,8 @@ class BaseViewFrame(ctk.CTkFrame):
 
         Args:
             reference_kind (DateReferenceKind): The kind of record being dated.
-            player_name (str | None): The player this date concerns, if any.
+            player_name (str | None): Display name of the player, for the label.
+            player_id (int | None): Id of the player this date concerns, if any.
 
         Returns:
             tuple[datetime | None, str]: The reference date (None if
@@ -1157,16 +1164,16 @@ class BaseViewFrame(ctk.CTkFrame):
         reference: datetime | None = None
         label = "the most recent match"
 
-        if reference_kind == "attribute" and player_name:
+        if reference_kind == "attribute" and player_id is not None:
             if isinstance(self.controller, AttributeHistoryDateControllerProtocol):
-                reference = self.controller.get_last_attribute_update_date(player_name)
-            label = f"{player_name}'s last attribute update"
-        elif reference_kind == "financial" and player_name:
+                reference = self.controller.get_last_attribute_update_date(player_id)
+            label = f"{player_name or 'the player'}'s last attribute update"
+        elif reference_kind == "financial" and player_id is not None:
             if isinstance(self.controller, FinancialHistoryDateControllerProtocol):
-                reference = self.controller.get_last_financial_reference_date(
-                    player_name
-                )
-            label = f"{player_name}'s last financial or attribute update"
+                reference = self.controller.get_last_financial_reference_date(player_id)
+            label = (
+                f"{player_name or 'the player'}'s last financial or attribute update"
+            )
 
         if reference is None:
             if isinstance(self.controller, LatestMatchDateControllerProtocol):
@@ -1181,6 +1188,7 @@ class BaseViewFrame(ctk.CTkFrame):
         parsed: datetime,
         reference_kind: DateReferenceKind,
         player_name: str | None,
+        player_id: int | None,
     ) -> bool:
         """Soft-warn when a date is implausibly far after its reference date.
 
@@ -1189,14 +1197,15 @@ class BaseViewFrame(ctk.CTkFrame):
                 messaging.
             parsed (datetime): The parsed date being validated.
             reference_kind (DateReferenceKind): The kind of record being dated.
-            player_name (str | None): The player this date concerns, if any.
+            player_name (str | None): Display name of the player, for messages.
+            player_id (int | None): Id of the player this date concerns, if any.
 
         Returns:
             bool: True if within tolerance or the user confirmed the warning,
             False if the user chose to fix the date.
         """
         reference, label = self._resolve_plausibility_reference(
-            reference_kind, player_name
+            reference_kind, player_name, player_id
         )
         if reference is None:
             return True
@@ -1212,7 +1221,7 @@ class BaseViewFrame(ctk.CTkFrame):
 
         return self.soft_validate(
             warning_key="in_game_date_plausibility",
-            value=(reference_kind, player_name, date_str),
+            value=(reference_kind, player_id, date_str),
             title="Unusual In-Game Date",
             message=(
                 f"The date you entered ({date_str}) is more than {max_days} days "
@@ -1266,7 +1275,11 @@ class BaseViewFrame(ctk.CTkFrame):
         )
 
     def _check_injury_date_floor(
-        self, date_str: str, parsed: datetime, player_name: str | None
+        self,
+        date_str: str,
+        parsed: datetime,
+        player_name: str | None,
+        player_id: int | None,
     ) -> bool:
         """Soft-warn when an injury date is before the player's last injury.
 
@@ -1278,18 +1291,19 @@ class BaseViewFrame(ctk.CTkFrame):
             date_str (str): The original user-provided date string, for
                 messaging.
             parsed (datetime): The parsed date being validated.
-            player_name (str | None): The player this date concerns.
+            player_name (str | None): Display name of the player, for messages.
+            player_id (int | None): Id of the player this date concerns.
 
         Returns:
             bool: True if on/after the floor (or unavailable) or the user
             confirmed the warning, False if the user chose to fix it.
         """
-        if not player_name or not isinstance(
+        if player_id is None or not isinstance(
             self.controller, InjuryDateFloorControllerProtocol
         ):
             return True
 
-        floor = self.controller.get_injury_date_floor(player_name)
+        floor = self.controller.get_injury_date_floor(player_id)
         return self._check_history_date_floor(
             date_str=date_str,
             parsed=parsed,
@@ -1297,12 +1311,17 @@ class BaseViewFrame(ctk.CTkFrame):
             warning_key="in_game_date_injury_floor",
             title="Date Before Last Injury",
             floor_description=(
-                f"{player_name}'s most recent injury or earliest recorded attributes"
+                f"{player_name or 'the player'}'s most recent injury or earliest "
+                "recorded attributes"
             ),
         )
 
     def _check_suspension_date_floor(
-        self, date_str: str, parsed: datetime, player_name: str | None
+        self,
+        date_str: str,
+        parsed: datetime,
+        player_name: str | None,
+        player_id: int | None,
     ) -> bool:
         """Soft-warn when a suspension date is before the player's last suspension.
 
@@ -1314,18 +1333,19 @@ class BaseViewFrame(ctk.CTkFrame):
             date_str (str): The original user-provided date string, for
                 messaging.
             parsed (datetime): The parsed date being validated.
-            player_name (str | None): The player this date concerns.
+            player_name (str | None): Display name of the player, for messages.
+            player_id (int | None): Id of the player this date concerns.
 
         Returns:
             bool: True if on/after the floor (or unavailable) or the user
             confirmed the warning, False if the user chose to fix it.
         """
-        if not player_name or not isinstance(
+        if player_id is None or not isinstance(
             self.controller, SuspensionDateFloorControllerProtocol
         ):
             return True
 
-        floor = self.controller.get_suspension_date_floor(player_name)
+        floor = self.controller.get_suspension_date_floor(player_id)
         return self._check_history_date_floor(
             date_str=date_str,
             parsed=parsed,
@@ -1333,8 +1353,8 @@ class BaseViewFrame(ctk.CTkFrame):
             warning_key="in_game_date_suspension_floor",
             title="Date Before Last Suspension",
             floor_description=(
-                f"{player_name}'s most recent suspension or earliest recorded "
-                "attributes"
+                f"{player_name or 'the player'}'s most recent suspension or "
+                "earliest recorded attributes"
             ),
         )
 

@@ -212,8 +212,8 @@ class AddInjuryFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
         Validation or persistence failures short-circuit with contextual
         warning or error messaging.
         """
-        player_name = self.resolve_selected_player_name(self.player_dropdown_var.get())
-        if player_name is None:
+        player = self.resolve_selected_player(self.player_dropdown_var.get())
+        if player is None:
             self.show_warning(
                 "Selection Error", "Please select a player before saving."
             )
@@ -258,16 +258,21 @@ class AddInjuryFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
         # Preemptive Date Validation
         in_game_date_str = str(ui_data.get("in_game_date", "")).strip()
         if not self.validate_in_game_date(
-            in_game_date_str, check_injury_floor=True, player_name=player_name
+            in_game_date_str,
+            check_injury_floor=True,
+            player_name=player["label"],
+            player_id=player["id"],
         ):
             return
 
         try:
-            logger.info(f"Validation passed. Saving injury record for {player_name}.")
-            self.controller.add_injury_record(player_name, ui_data)
+            logger.info(
+                f"Validation passed. Saving injury record for {player['label']}."
+            )
+            self.controller.add_injury_record(player["id"], ui_data)
             self.show_success(
                 "Data Saved",
-                f"Injury record for {player_name} has been successfully saved.",
+                f"Injury record for {player['label']} has been successfully saved.",
             )
             self.controller.show_frame(
                 self.controller.get_frame_class("PlayerLibraryFrame")

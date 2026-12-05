@@ -576,22 +576,62 @@ class DataManager:
             career_team_name=career_team_name,
         )
 
-    def find_player_by_name(self, name: str) -> Player | None:
+    def find_player_by_id(self, player_id: int) -> Player | None:
         """Query the synchronized internal instance cache to resolve a player record.
 
         Acts as a fast in-memory read operation rather than a direct disk access. Relies
         on the `self.players` array being accurately synchronized via prior
-        `refresh_players` or mutation calls. Delegates the string matching
-        logic to `PlayerDataService`.
+        `refresh_players` or mutation calls. Delegates the lookup to
+        `PlayerDataService`.
 
         Args:
-            name (str): The string identifier to search for within the active cache.
+            player_id (int): The id of the player to look up in the active cache.
 
         Returns:
             Player | None: The Pydantic model reference from memory, or None if
-                           no match exists in the current career context.
+                           no such player exists in the current career context.
         """
-        return self._player_service.find_player_by_name(self.players, name)
+        return self._player_service.find_player_by_id(self.players, player_id)
+
+    def find_identical_player(
+        self, name: str, position: str | None, age: int | None, nationality: str | None
+    ) -> Player | None:
+        """Return a cached player matching name, position, age and nationality.
+
+        Used to refuse a new player who duplicates an existing one. Reads the
+        in-memory cache, not the disk.
+
+        Args:
+            name (str): The player name.
+            position (str | None): The player's position.
+            age (int | None): The player's age.
+            nationality (str | None): The player's nationality.
+
+        Returns:
+            Player | None: The matching player, or None when there is none (or a
+            detail is missing).
+        """
+        return self._player_service.find_identical_player(
+            self.players,
+            name=name,
+            position=position,
+            age=age,
+            nationality=nationality,
+        )
+
+    def find_players_by_name(self, name: str) -> list[Player]:
+        """Return every cached player whose name matches (case-insensitive).
+
+        Names are not unique, so this can return several players, or none. Like
+        `find_player_by_id` it reads the in-memory cache, not the disk.
+
+        Args:
+            name (str): The name to search for.
+
+        Returns:
+            list[Player]: The matching players, in storage order.
+        """
+        return self._player_service.find_players_by_name(self.players, name)
 
     # --- Player Mutation Workflow ---
 
@@ -602,7 +642,8 @@ class DataManager:
         in_game_date: str,
         is_gk: bool = False,
         signing: PlayerSigningPayload | None = None,
-    ) -> None:
+        player_id: int | None = None,
+    ) -> int:
         """Execute an atomic upsert of a player record to the active players.json file.
 
         Enforces a strict fail-closed state validation before and after mutation.
@@ -629,12 +670,18 @@ class DataManager:
                 who has left the club (sold, or loan ended) can only be saved
                 again with an explicit signing, which re-signs them under the
                 same record. Defaults to None.
+            player_id (int | None, optional): The existing player to update or
+                re-sign. None always creates a new player, even when another
+                player already has the same name. Defaults to None.
+
+        Returns:
+            int: The id of the saved (new or updated) player.
 
         Raises:
             RuntimeError: If called without an initialized career context.
             ValueError: If the current disk state or the resulting mutation fails strict
-                        schema validation, or if a departed player is saved without
-                        an explicit signing.
+                        schema validation, if `player_id` names no player, or if a
+                        departed player is saved without an explicit signing.
             OSError: If the atomic file replacement fails due to filesystem permissions.
             ValidationError: If new player model construction fails validation.
         """
@@ -646,8 +693,28 @@ class DataManager:
         core_fields: PlayerCoreFields = self._player_service.extract_player_core_fields(
             player_ui_data
         )
-        self._settle_expired_loans(in_game_date, {core_fields.name})
-        existing_player: Player | None = self.find_player_by_name(core_fields.name)
+        existing_player: Player | None = (
+            None
+            if player_id is None
+            else self._player_service.require_existing_player(
+                players=self.players,
+                player_id=player_id,
+                action_description="update player",
+            )
+        )
+        if player_id is None:
+            twin = self.find_identical_player(
+                core_fields.name, position, core_fields.age, core_fields.country
+            )
+            if twin is not None:
+                raise ValueError(
+                    f"A player named {twin.name} with the same position, age and "
+                    "nationality already exists. Change at least one of those "
+                    "details to add a different player."
+                )
+        self._settle_expired_loans(
+            in_game_date, set() if player_id is None else {player_id}
+        )
         attributes_snapshot: GKAttributeSnapshot | OutfieldAttributeSnapshot = (
             self._player_service.build_attribute_snapshot(
                 player_ui_data=player_ui_data,
@@ -687,11 +754,12 @@ class DataManager:
                 core_fields=core_fields,
                 position=position,
             )
+            saved_id: int = existing_player.id
         else:
-            new_id: int = self._generate_id(self.players)
+            saved_id = self._generate_id(self.players)
             self.players.append(
                 self._player_service.create_new_player(
-                    player_id=new_id,
+                    player_id=saved_id,
                     core_fields=core_fields,
                     position=position,
                     attributes_snapshot=attributes_snapshot,
@@ -702,9 +770,10 @@ class DataManager:
         self._json_service.save_json_atomic_or_raise(players_path, self.players)
         # Reload players strictly to ensure consistency
         self.players: list[Player] = self._load_players_strict_or_raise()
+        return saved_id
 
     def add_financial_data(
-        self, player_name: str, financial_data: FinancialDataPayload, in_game_date: str
+        self, player_id: int, financial_data: FinancialDataPayload, in_game_date: str
     ) -> None:
         """Execute an atomic append of a financial snapshot to a player's record.
 
@@ -718,7 +787,7 @@ class DataManager:
         alignment between disk and memory.
 
         Args:
-            player_name (str): The exact registered name of the target player.
+            player_id (int): The id of the target player.
             financial_data (FinancialDataPayload): Validated dictionary payload
                                                    containing raw wage, value,
                                                    and contract details.
@@ -734,14 +803,14 @@ class DataManager:
         self.players: list[Player] = self._load_players_strict_or_raise()
         existing_player: Player = self._player_service.require_existing_player(
             players=self.players,
-            player_name=player_name,
+            player_id=player_id,
             action_description="add financial data",
         )
-        self._settle_expired_loans(in_game_date, {player_name})
+        self._settle_expired_loans(in_game_date, {player_id})
 
-        logger.info("Saving financial snapshot for %s", player_name)
+        logger.info("Saving financial snapshot for %s", existing_player.name)
         snapshot: FinancialSnapshot = self._player_service.create_financial_snapshot(
-            player_name=player_name,
+            player_name=existing_player.name,
             financial_data=financial_data,
             in_game_date=in_game_date,
         )
@@ -750,9 +819,7 @@ class DataManager:
         self._json_service.save_json_atomic_or_raise(players_path, self.players)
         self.players: list[Player] = self._load_players_strict_or_raise()
 
-    def add_injury_record(
-        self, player_name: str, injury_data: InjuryDataPayload
-    ) -> None:
+    def add_injury_record(self, player_id: int, injury_data: InjuryDataPayload) -> None:
         """Execute an atomic append of an injury event to a player's medical history.
 
         Enforces strict fail-closed state validation prior to mutation. Verifies the
@@ -764,7 +831,7 @@ class DataManager:
         operation, followed by an immediate internal cache re-sync to ensure stability.
 
         Args:
-            player_name (str): The exact registered name of the target player.
+            player_id (int): The id of the target player.
             injury_data (InjuryDataPayload): Validated dictionary payload containing
                                              the injury specifics
                                              (e.g., type, duration).
@@ -779,14 +846,14 @@ class DataManager:
         self.players: list[Player] = self._load_players_strict_or_raise()
         existing_player: Player = self._player_service.require_existing_player(
             players=self.players,
-            player_name=player_name,
+            player_id=player_id,
             action_description="add injury record",
         )
-        self._settle_expired_loans(injury_data.get("in_game_date"), {player_name})
+        self._settle_expired_loans(injury_data.get("in_game_date"), {player_id})
 
-        logger.info("Saving injury record for %s", player_name)
+        logger.info("Saving injury record for %s", existing_player.name)
         snapshot: InjuryRecord = self._player_service.create_injury_snapshot(
-            player_name=player_name,
+            player_name=existing_player.name,
             injury_data=injury_data,
         )
 
@@ -796,7 +863,7 @@ class DataManager:
         self.players: list[Player] = self._load_players_strict_or_raise()
 
     def add_suspension_record(
-        self, player_name: str, suspension_data: SuspensionDataPayload
+        self, player_id: int, suspension_data: SuspensionDataPayload
     ) -> None:
         """Execute an atomic append of a suspension event to a player's history.
 
@@ -809,7 +876,7 @@ class DataManager:
         operation, followed by an immediate internal cache re-sync to ensure stability.
 
         Args:
-            player_name (str): The exact registered name of the target player.
+            player_id (int): The id of the target player.
             suspension_data (SuspensionDataPayload): Validated dictionary payload
                                                       containing the suspension
                                                       specifics (e.g., reason,
@@ -825,14 +892,14 @@ class DataManager:
         self.players: list[Player] = self._load_players_strict_or_raise()
         existing_player: Player = self._player_service.require_existing_player(
             players=self.players,
-            player_name=player_name,
+            player_id=player_id,
             action_description="add suspension record",
         )
-        self._settle_expired_loans(suspension_data.get("in_game_date"), {player_name})
+        self._settle_expired_loans(suspension_data.get("in_game_date"), {player_id})
 
-        logger.info("Saving suspension record for %s", player_name)
+        logger.info("Saving suspension record for %s", existing_player.name)
         snapshot: SuspensionRecord = self._player_service.create_suspension_snapshot(
-            player_name=player_name,
+            player_name=existing_player.name,
             suspension_data=suspension_data,
         )
 
@@ -841,14 +908,14 @@ class DataManager:
         self._json_service.save_json_atomic_or_raise(players_path, self.players)
         self.players: list[Player] = self._load_players_strict_or_raise()
 
-    def sell_player(self, player_name: str, in_game_date: str) -> None:
+    def sell_player(self, player_id: int, in_game_date: str) -> None:
         """Record the sale of a player and remove them from the active squad.
 
         Appends a dated `sold` movement to the player's history. The player's
         record, and all their match data, is kept.
 
         Args:
-            player_name (str): The exact registered name of the target player.
+            player_id (int): The id of the target player.
             in_game_date (str): The in-game date of the sale.
 
         Raises:
@@ -857,17 +924,17 @@ class DataManager:
                         current status, or the date is invalid.
             OSError: If the atomic file replacement fails due to filesystem permissions.
         """
-        logger.info("Action: Selling player %s", player_name)
-        self._record_movement(player_name, kind="sold", in_game_date=in_game_date)
+        logger.info("Action: Selling player %s", player_id)
+        self._record_movement(player_id, kind="sold", in_game_date=in_game_date)
 
-    def retire_player(self, player_name: str, in_game_date: str) -> None:
+    def retire_player(self, player_id: int, in_game_date: str) -> None:
         """Record a player retiring and remove them from the active squad.
 
         Appends a dated `retired` movement to the player's history. The player's
         record, and all their match data, is kept.
 
         Args:
-            player_name (str): The exact registered name of the target player.
+            player_id (int): The id of the target player.
             in_game_date (str): The in-game date of the retirement.
 
         Raises:
@@ -876,12 +943,12 @@ class DataManager:
                         current status (e.g. on loan), or the date is invalid.
             OSError: If the atomic file replacement fails due to filesystem permissions.
         """
-        logger.info("Action: Retiring player %s", player_name)
-        self._record_movement(player_name, kind="retired", in_game_date=in_game_date)
+        logger.info("Action: Retiring player %s", player_id)
+        self._record_movement(player_id, kind="retired", in_game_date=in_game_date)
 
     def loan_out_player(
         self,
-        player_name: str,
+        player_id: int,
         in_game_date: str,
         length_seasons: float,
         wage_percentage: int,
@@ -889,7 +956,7 @@ class DataManager:
         """Record a player being loaned out to another club.
 
         Args:
-            player_name (str): The exact registered name of the target player.
+            player_id (int): The id of the target player.
             in_game_date (str): The in-game date the loan began.
             length_seasons (float): Agreed length of the loan: 0.5, 1 or 2 seasons.
             wage_percentage (int): Share (0-100) of the player's wage the other
@@ -901,20 +968,20 @@ class DataManager:
                         their current status, or the date is invalid.
             OSError: If the atomic file replacement fails due to filesystem permissions.
         """
-        logger.info("Action: Loaning out player %s", player_name)
+        logger.info("Action: Loaning out player %s", player_id)
         self._record_movement(
-            player_name,
+            player_id,
             kind="loaned_out",
             in_game_date=in_game_date,
             loan_length_seasons=length_seasons,
             loan_wage_percentage=wage_percentage,
         )
 
-    def return_loan_player(self, player_name: str, in_game_date: str) -> None:
+    def return_loan_player(self, player_id: int, in_game_date: str) -> None:
         """Record a loaned-out player returning to the club.
 
         Args:
-            player_name (str): The exact registered name of the target player.
+            player_id (int): The id of the target player.
             in_game_date (str): The in-game date the player returned.
 
         Raises:
@@ -923,16 +990,14 @@ class DataManager:
                         date is invalid.
             OSError: If the atomic file replacement fails due to filesystem permissions.
         """
-        logger.info("Action: Returning player %s from loan", player_name)
-        self._record_movement(
-            player_name, kind="loan_return", in_game_date=in_game_date
-        )
+        logger.info("Action: Returning player %s from loan", player_id)
+        self._record_movement(player_id, kind="loan_return", in_game_date=in_game_date)
 
-    def end_loan_in_player(self, player_name: str, in_game_date: str) -> None:
+    def end_loan_in_player(self, player_id: int, in_game_date: str) -> None:
         """Record a loan-in ending, with the player returning to their parent club.
 
         Args:
-            player_name (str): The exact registered name of the target player.
+            player_id (int): The id of the target player.
             in_game_date (str): The in-game date the loan ended.
 
         Raises:
@@ -941,18 +1006,18 @@ class DataManager:
                         or the date is invalid.
             OSError: If the atomic file replacement fails due to filesystem permissions.
         """
-        logger.info("Action: Ending loan-in of player %s", player_name)
+        logger.info("Action: Ending loan-in of player %s", player_id)
         self._record_movement(
-            player_name, kind="loan_in_ended", in_game_date=in_game_date
+            player_id, kind="loan_in_ended", in_game_date=in_game_date
         )
 
-    def buy_loaned_player(self, player_name: str, in_game_date: str) -> None:
+    def buy_loaned_player(self, player_id: int, in_game_date: str) -> None:
         """Record the club permanently buying a player currently on loan to it.
 
         The player keeps the same record and stays in the squad.
 
         Args:
-            player_name (str): The exact registered name of the target player.
+            player_id (int): The id of the target player.
             in_game_date (str): The in-game date of the purchase.
 
         Raises:
@@ -961,10 +1026,8 @@ class DataManager:
                         or the date is invalid.
             OSError: If the atomic file replacement fails due to filesystem permissions.
         """
-        logger.info("Action: Buying loaned player %s", player_name)
-        self._record_movement(
-            player_name, kind="loan_bought", in_game_date=in_game_date
-        )
+        logger.info("Action: Buying loaned player %s", player_id)
+        self._record_movement(player_id, kind="loan_bought", in_game_date=in_game_date)
 
     # --- Match Mutation Workflow ---
 
@@ -1206,7 +1269,7 @@ class DataManager:
     # --- Internal Mutation Utilities ---
 
     def _settle_expired_loans(
-        self, as_of: str | datetime | None, exclude_names: set[str]
+        self, as_of: str | datetime | None, exclude_ids: set[int]
     ) -> bool:
         """End, in memory, every loan whose scheduled end is on or before `as_of`.
 
@@ -1220,7 +1283,7 @@ class DataManager:
 
         Args:
             as_of (str | datetime | None): In-game date of the triggering update.
-            exclude_names (set[str]): Names of players the update is about.
+            exclude_ids (set[int]): Ids of players the update is about.
 
         Returns:
             bool: True when at least one loan was ended.
@@ -1235,7 +1298,7 @@ class DataManager:
 
         ended = False
         for player, movement in self._player_service.find_expired_loans(
-            players=self.players, as_of=as_of, exclude_names=exclude_names
+            players=self.players, as_of=as_of, exclude_ids=exclude_ids
         ):
             try:
                 self._player_service.apply_movement(
@@ -1269,9 +1332,9 @@ class DataManager:
         players_path: Path = self._require_players_path()
         self.players = self._load_players_strict_or_raise()
         playing = {
-            name
+            player_id
             for performance in player_performances
-            if isinstance(name := performance.get("player_name"), str)
+            if isinstance(player_id := performance.get("player_id"), int)
         }
         as_of = match_data.get("in_game_date")
         if self._settle_expired_loans(
@@ -1282,7 +1345,7 @@ class DataManager:
 
     def _record_movement(
         self,
-        player_name: str,
+        player_id: int,
         kind: MovementKind,
         in_game_date: str,
         loan_length_seasons: float | None = None,
@@ -1296,7 +1359,7 @@ class DataManager:
         a safe atomic operation, followed by an immediate internal cache re-sync.
 
         Args:
-            player_name (str): The exact registered name of the target player.
+            player_id (int): The id of the target player.
             kind (MovementKind): The kind of movement to record.
             in_game_date (str): The in-game date of the movement.
             loan_length_seasons (float | None, optional): Loan length, required
@@ -1315,10 +1378,10 @@ class DataManager:
         players_path: Path = self._require_players_path()
         existing_player: Player = self._player_service.require_existing_player(
             players=self.players,
-            player_name=player_name,
+            player_id=player_id,
             action_description=f"record '{kind}'",
         )
-        self._settle_expired_loans(in_game_date, {player_name})
+        self._settle_expired_loans(in_game_date, {player_id})
 
         movement: PlayerMovement = self._player_service.build_movement(
             kind=kind,

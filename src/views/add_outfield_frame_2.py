@@ -170,7 +170,7 @@ class AddOutfieldFrame2(
             )
 
             # Step 2: Tell the Controller to cross the Pydantic boundary
-            saved_name = self.controller.save_player()
+            saved = self.controller.save_player()
 
             # Step 3: Only navigate if the save was successful!
             logger.info(
@@ -180,7 +180,7 @@ class AddOutfieldFrame2(
                 "Player Saved",
                 "Outfield player data saved successfully!",
             )
-            if not self.offer_financial_entry(saved_name):
+            if not self.offer_financial_entry(saved["id"], saved["label"]):
                 self.controller.show_frame(
                     self.controller.get_frame_class("PlayerLibraryFrame")
                 )

@@ -127,43 +127,68 @@ def test_extract_player_core_fields_invalid_ints_raise_error(
         None,  # Testing runtime edge case, even though type hint is str
     ],
 )
-def test_find_player_by_name_returns_none_for_empty_input(
+def test_find_players_by_name_returns_nothing_for_empty_input(
     empty_or_invalid_name: str | None,
     data_player_service: PlayerService,
 ) -> None:
-    """Test that providing an empty, whitespace, or None name returns None."""
+    """Test that providing an empty, whitespace, or None name matches nobody."""
     players = [_player(name="Bukayo Saka")]
 
-    result = data_player_service.find_player_by_name(players, empty_or_invalid_name)
+    result = data_player_service.find_players_by_name(players, empty_or_invalid_name)
 
-    assert result is None
+    assert result == []
 
 
-def test_find_player_by_name_success_case_insensitive(
+def test_find_players_by_name_success_case_insensitive(
     data_player_service: PlayerService,
 ) -> None:
-    """Test that the method correctly finds player regardless of case or whitespace."""
+    """Test that the method finds the player regardless of case or whitespace."""
     target_player = _player(player_id=1, name="Bukayo Saka")
     decoy_player = _player(player_id=2, name="Martin Ødegaard")
 
     players = [decoy_player, target_player]
 
-    find = data_player_service.find_player_by_name
-    assert find(players, "Bukayo Saka") is target_player
-    assert find(players, "bukayo saka") is target_player
-    assert find(players, "BUKAYO SAKA") is target_player
-    assert find(players, "  bukayo SAKA  \n") is target_player
+    find = data_player_service.find_players_by_name
+    assert find(players, "Bukayo Saka") == [target_player]
+    assert find(players, "bukayo saka") == [target_player]
+    assert find(players, "BUKAYO SAKA") == [target_player]
+    assert find(players, "  bukayo SAKA  \n") == [target_player]
 
 
-def test_find_player_by_name_returns_none_when_not_found(
+def test_find_players_by_name_returns_every_player_sharing_the_name(
     data_player_service: PlayerService,
 ) -> None:
-    """Test that searching for a name not in the list returns None."""
+    """Names are not unique, so every match comes back, in list order."""
+    first = _player(player_id=4, name="Sam Smith")
+    other = _player(player_id=5, name="Someone Else")
+    second = _player(player_id=9, name="sam smith")
+
+    result = data_player_service.find_players_by_name(
+        [first, other, second], "Sam Smith"
+    )
+
+    assert result == [first, second]
+
+
+def test_find_players_by_name_returns_empty_when_not_found(
+    data_player_service: PlayerService,
+) -> None:
+    """Test that searching for a name not in the list returns an empty list."""
     players = [_player(name="Bukayo Saka")]
 
-    result = data_player_service.find_player_by_name(players, "Declan Rice")
+    assert data_player_service.find_players_by_name(players, "Declan Rice") == []
 
-    assert result is None
+
+def test_find_player_by_id_picks_the_right_twin(
+    data_player_service: PlayerService,
+) -> None:
+    """Looking up by id distinguishes players who share a name."""
+    first = _player(player_id=4, name="Sam Smith")
+    second = _player(player_id=9, name="Sam Smith")
+
+    assert data_player_service.find_player_by_id([first, second], 9) is second
+    assert data_player_service.find_player_by_id([first, second], 4) is first
+    assert data_player_service.find_player_by_id([first, second], 5) is None
 
 
 def test_build_attribute_snapshot_outfield_success(
@@ -422,22 +447,80 @@ def test_create_new_player_rejects_unrecognized_position(
 def test_require_existing_player_invalid_player(
     data_player_service: PlayerService,
 ) -> None:
-    """Test that requiring an existing player with None raises ValueError."""
+    """Test that requiring an unknown player id raises ValueError."""
     players = [
         _player(player_id=1, name="John Doe"),
         _player(player_id=2, name="Jane Smith"),
     ]
 
-    player_name = "Nonexistent Player"
     action_description = "update"
-
-    expected_error_msg = re.escape(
-        f"Player '{player_name}' not found. Cannot {action_description}."
-    )
+    expected_error_msg = re.escape(f"Player 99 not found. Cannot {action_description}.")
 
     with pytest.raises(ValueError, match=expected_error_msg):
         data_player_service.require_existing_player(
             players=players,
-            player_name=player_name,
+            player_id=99,
             action_description=action_description,
         )
+
+
+def test_find_identical_player_needs_all_four_details_to_match(
+    data_player_service: PlayerService,
+) -> None:
+    """Name, position, age and nationality must all agree (case-insensitively)."""
+    twin = _player(player_id=3, name="Sam Smith", age=30)
+    players = [twin, _player(player_id=4, name="Other Person")]
+    find = data_player_service.find_identical_player
+
+    assert (
+        find(
+            players,
+            name=" sam SMITH ",
+            position=twin.positions[0],
+            age=30,
+            nationality=twin.nationality.upper(),
+        )
+        is twin
+    )
+    assert (
+        find(players, name="Sam Smith", position="ZZ", age=30, nationality="England")
+        is None
+    )
+    assert (
+        find(
+            players,
+            name="Sam Smith",
+            position=twin.positions[0],
+            age=31,
+            nationality=twin.nationality,
+        )
+        is None
+    )
+    assert (
+        find(
+            players,
+            name="Sam Smith",
+            position=twin.positions[0],
+            age=30,
+            nationality="Nowhere",
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    "missing", [{"position": None}, {"age": None}, {"nationality": None}]
+)
+def test_find_identical_player_matches_nobody_when_a_detail_is_missing(
+    data_player_service: PlayerService, missing: dict[str, object]
+) -> None:
+    """With no position, age or nationality to compare, nothing is a duplicate."""
+    player = _player(player_id=3, name="Sam Smith", age=30)
+    details: dict[str, object] = {
+        "name": "Sam Smith",
+        "position": player.positions[0],
+        "age": 30,
+        "nationality": player.nationality,
+    } | missing
+
+    assert data_player_service.find_identical_player([player], **details) is None  # type: ignore[arg-type]

@@ -248,7 +248,7 @@ class GKStatsFrame(
             display_keys=["player_name", "positions_played"],
             remove_button=True,
             remove_callback=self.remove_player_from_buffer,
-            id_key="player_name",
+            id_key="player_id",
             title="Buffered Players",
             responsive=True,
             state_callback=lambda collapsed: self.controller.set_sidebar_collapse_state(
@@ -375,12 +375,10 @@ class GKStatsFrame(
             bool: True when data is valid and buffered successfully; False when
             validation or buffering fails.
         """
-        player_name: str | None = self.resolve_selected_player_name(
-            self.player_list_var.get()
-        )
+        player = self.resolve_selected_player(self.player_list_var.get())
 
-        # Validate Player Name first
-        if player_name is None:
+        # Validate the selected player first
+        if player is None:
             self.show_warning(
                 title="No player selected",
                 message="Please select a player from the dropdown before proceeding.",
@@ -466,10 +464,11 @@ class GKStatsFrame(
             if not self.validate_stat_max(ui_data, stat_key, stat_label, max_val):
                 return False
 
-        ui_data["player_name"] = player_name
+        ui_data["player_id"] = player["id"]
+        ui_data["player_name"] = player["label"]
         ui_data["performance_type"] = "GK"
 
-        return self._buffer_player_performance(ui_data, player_name)
+        return self._buffer_player_performance(ui_data, player["label"])
 
     def _buffer_player_performance(
         self, ui_data: dict[str, int | str | None], player_name: str

@@ -88,11 +88,10 @@ class MatchService:
     ) -> list[GoalkeeperPerformance | OutfieldPlayerPerformance]:
         """Normalize raw player performance data into validated performance models.
 
-        This method iterates through the raw performance buffer, resolves player names
-        to IDs, differentiates between goalkeeper and outfield performances, and builds
-        the corresponding performance models using dedicated helper methods. It also
-        logs warnings for any player names that cannot be resolved
-        to ensure data integrity.
+        This method iterates through the raw performance buffer, checks each
+        performance's player id against the known players, differentiates between
+        goalkeeper and outfield performances, and builds the corresponding
+        performance models using dedicated helper methods.
 
         Args:
             player_performances (PlayerPerformanceBuffer): The raw player performance
@@ -109,23 +108,24 @@ class MatchService:
             ValidationError: If any performance data fails validation
                              during model construction.
             KeyError: If expected fields are missing from the performance data.
+            ValueError: If a performance names a player id that does not exist.
         """
+        known_ids = {player.id for player in players}
         normalized_performances: list[
             GoalkeeperPerformance | OutfieldPlayerPerformance
         ] = []
 
         for performance in player_performances:
-            player_name = performance["player_name"]
-            player_id = self.find_player_id_by_name(players, player_name)
+            player_id = performance["player_id"]
 
-            if player_id is None:
-                logger.warning(
-                    "Skipping stats for '%s' in match %s: "
-                    "Player not found in database.",
-                    player_name,
-                    match_id,
+            if player_id not in known_ids:
+                message = (
+                    f"Cannot save match {match_id}: stats for "
+                    f"'{performance.get('player_name', 'Unknown')}' name player id "
+                    f"{player_id}, who is not in the database."
                 )
-                continue
+                logger.error(message)
+                raise ValueError(message)
 
             if performance["performance_type"] == "GK":
                 normalized_performances.append(
@@ -137,23 +137,6 @@ class MatchService:
                 )
 
         return normalized_performances
-
-    @staticmethod
-    def find_player_id_by_name(players: list[Player], name: str) -> int | None:
-        """Find a player's ID by name (case-insensitive) from a supplied list."""
-        if not name:
-            return None
-
-        name_norm = name.strip().lower()
-        player = next(
-            (
-                existing
-                for existing in players
-                if existing.name.strip().lower() == name_norm
-            ),
-            None,
-        )
-        return player.id if player else None
 
     @staticmethod
     def _build_goalkeeper_performance(

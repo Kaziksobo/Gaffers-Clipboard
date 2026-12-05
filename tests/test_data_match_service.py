@@ -74,9 +74,12 @@ def _by_player_id(
     return {history["player_id"]: history for history in histories}
 
 
-def _gk_payload(player_name: str = "David Raya") -> dict[str, object]:
+def _gk_payload(
+    player_name: str = "David Raya", player_id: int = 1
+) -> dict[str, object]:
     """Return a minimal valid goalkeeper performance payload."""
     return {
+        "player_id": player_id,
         "player_name": player_name,
         "performance_type": "GK",
         "shots_against": 5,
@@ -93,9 +96,12 @@ def _gk_payload(player_name: str = "David Raya") -> dict[str, object]:
     }
 
 
-def _outfield_payload(player_name: str = "Bukayo Saka") -> dict[str, object]:
+def _outfield_payload(
+    player_name: str = "Bukayo Saka", player_id: int = 7
+) -> dict[str, object]:
     """Return a minimal valid outfield performance payload."""
     return {
+        "player_id": player_id,
         "player_name": player_name,
         "performance_type": "Outfield",
         "positions_played": ["RW"],
@@ -120,55 +126,6 @@ def _outfield_payload(player_name: str = "Bukayo Saka") -> dict[str, object]:
 
 
 # ---------------------------------------------------------------------------
-# find_player_id_by_name
-# ---------------------------------------------------------------------------
-
-
-def test_find_player_id_by_name_returns_none_for_empty_name(
-    service: MatchService,
-) -> None:
-    """find_player_id_by_name returns None when the name string is empty."""
-    players = [_mock_player("Saka", 42)]
-
-    result = service.find_player_id_by_name(players, "")
-
-    assert result is None
-
-
-def test_find_player_id_by_name_returns_id_on_exact_case_insensitive_match(
-    service: MatchService,
-) -> None:
-    """find_player_id_by_name matches names case-insensitively."""
-    players = [_mock_player("Bukayo Saka", 7), _mock_player("David Raya", 1)]
-
-    result = service.find_player_id_by_name(players, "bukayo saka")
-
-    assert result == 7
-
-
-def test_find_player_id_by_name_returns_none_when_no_match(
-    service: MatchService,
-) -> None:
-    """find_player_id_by_name returns None when no player name matches."""
-    players = [_mock_player("Saka", 7)]
-
-    result = service.find_player_id_by_name(players, "Bellingham")
-
-    assert result is None
-
-
-def test_find_player_id_by_name_strips_whitespace(
-    service: MatchService,
-) -> None:
-    """find_player_id_by_name strips surrounding whitespace before comparing."""
-    players = [_mock_player("Saka", 7)]
-
-    result = service.find_player_id_by_name(players, "  Saka  ")
-
-    assert result == 7
-
-
-# ---------------------------------------------------------------------------
 # normalize_player_performances
 # ---------------------------------------------------------------------------
 
@@ -186,12 +143,30 @@ def test_normalize_player_performances_returns_empty_for_empty_buffer(
     assert result == []
 
 
-def test_normalize_player_performances_skips_unknown_player(
+def test_normalize_player_performances_rejects_an_unknown_player_id(
     service: MatchService,
 ) -> None:
-    """normalize_player_performances skips performances for unrecognised players."""
+    """A performance for a player id that does not exist stops the save."""
     players = [_mock_player("Saka", 7)]
-    performances = [_outfield_payload("Unknown Player")]
+    performances = [_outfield_payload("Unknown Player", player_id=99)]
+
+    with pytest.raises(ValueError, match="99"):
+        service.normalize_player_performances(
+            player_performances=performances,  # type: ignore[arg-type]
+            players=players,  # type: ignore[arg-type]
+            match_id=1,
+        )
+
+
+def test_normalize_player_performances_keeps_same_name_players_apart(
+    service: MatchService,
+) -> None:
+    """Two players sharing a name are told apart by id, not merged by name."""
+    players = [_mock_player("Sam Smith", 3), _mock_player("Sam Smith", 8)]
+    performances = [
+        _outfield_payload("Sam Smith", player_id=8),
+        _outfield_payload("Sam Smith", player_id=3),
+    ]
 
     result = service.normalize_player_performances(
         player_performances=performances,  # type: ignore[arg-type]
@@ -199,7 +174,7 @@ def test_normalize_player_performances_skips_unknown_player(
         match_id=1,
     )
 
-    assert result == []
+    assert [performance.player_id for performance in result] == [8, 3]
 
 
 def test_normalize_player_performances_builds_outfield_model(
@@ -209,7 +184,7 @@ def test_normalize_player_performances_builds_outfield_model(
     from src.schemas import OutfieldPlayerPerformance
 
     players = [_mock_player("Bukayo Saka", 7)]
-    performances = [_outfield_payload("Bukayo Saka")]
+    performances = [_outfield_payload("Bukayo Saka", 7)]
 
     result = service.normalize_player_performances(
         player_performances=performances,  # type: ignore[arg-type]
@@ -230,7 +205,7 @@ def test_normalize_player_performances_builds_gk_model(
     from src.schemas import GoalkeeperPerformance
 
     players = [_mock_player("David Raya", 1)]
-    performances = [_gk_payload("David Raya")]
+    performances = [_gk_payload("David Raya", 1)]
 
     result = service.normalize_player_performances(
         player_performances=performances,  # type: ignore[arg-type]
@@ -251,7 +226,7 @@ def test_normalize_player_performances_handles_mixed_buffer(
     from src.schemas import GoalkeeperPerformance, OutfieldPlayerPerformance
 
     players = [_mock_player("David Raya", 1), _mock_player("Bukayo Saka", 7)]
-    performances = [_gk_payload("David Raya"), _outfield_payload("Bukayo Saka")]
+    performances = [_gk_payload("David Raya", 1), _outfield_payload("Bukayo Saka", 7)]
 
     result = service.normalize_player_performances(
         player_performances=performances,  # type: ignore[arg-type]

@@ -12,7 +12,7 @@ from collections.abc import Callable
 
 import customtkinter as ctk
 
-from src.contracts.backend import PlayerClubStatus
+from src.contracts.backend import PlayerChoice, PlayerClubStatus
 from src.contracts.ui import BaseViewThemeProtocol, LeftPlayerFrameControllerProtocol
 from src.utils import safe_int_conversion
 from src.views.base_view_frame import BaseViewFrame
@@ -210,7 +210,10 @@ class LeftPlayerFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
 
     def _on_player_selected(self, name: str) -> None:
         """Show the actions that fit the selected player's club status."""
-        self._show_actions(self.controller.get_player_club_status(name))
+        player = self.resolve_selected_player(name)
+        self._show_actions(
+            self.controller.get_player_club_status(player["id"]) if player else None
+        )
 
     def _show_actions(self, club_status: PlayerClubStatus | None) -> None:
         """Show only the buttons that apply to a player, and describe their status.
@@ -258,14 +261,14 @@ class LeftPlayerFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
 
     def _run_transfer(
         self,
-        action: Callable[[str, str], None],
+        action: Callable[[int, str], None],
         *,
         started: str,
         success_title: str,
         success_message: str,
         failure_title: str,
         failure_message: str,
-        confirm: Callable[[str, str], bool] | None = None,
+        confirm: Callable[[PlayerChoice, str], bool] | None = None,
     ) -> None:
         """Run a dated transfer action for the selected player.
 
@@ -274,8 +277,8 @@ class LeftPlayerFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
         the player library on success.
 
         Args:
-            action (Callable[[str, str], None]): Controller method taking the
-                player name and in-game date.
+            action (Callable[[int, str], None]): Controller method taking the
+                player id and in-game date.
             started (str): Log text for the start of the action.
             success_title (str): Title of the success popup.
             success_message (str): Message of the success popup; `{name}` is
@@ -283,40 +286,42 @@ class LeftPlayerFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
             failure_title (str): Title of the failure popup.
             failure_message (str): Message of the failure popup; `{name}` is
                 replaced with the player's name.
-            confirm (Callable[[str, str], bool] | None): Called with the player
-                name and date after validation; return False to abandon.
+            confirm (Callable[[PlayerChoice, str], bool] | None): Called with the
+                player and date after validation; return False to abandon.
         """
-        player_name: str | None = self._get_player_name()
-        if not player_name:
+        player: PlayerChoice | None = self._get_player()
+        if player is None:
             return
 
         in_game_date: str | None = self._get_in_game_date()
         if in_game_date is None:
             return
 
-        if confirm is not None and not confirm(player_name, in_game_date):
+        if confirm is not None and not confirm(player, in_game_date):
             return
 
         try:
-            logger.info(f"{started}: {player_name}")
-            action(player_name, in_game_date)
-            self.show_success(success_title, success_message.format(name=player_name))
+            logger.info(f"{started}: {player['label']} (id {player['id']})")
+            action(player["id"], in_game_date)
+            self.show_success(
+                success_title, success_message.format(name=player["label"])
+            )
             self.controller.show_frame(
                 self.controller.get_frame_class("PlayerLibraryFrame")
             )
         except Exception as e:
             logger.error(f"{failure_title}: {e}", exc_info=True)
-            self.show_error(failure_title, failure_message.format(name=player_name))
+            self.show_error(failure_title, failure_message.format(name=player["label"]))
 
     def _sell_player(self) -> None:
         """Confirm and process a permanent player sale."""
 
-        def confirm(player_name: str, _in_game_date: str) -> bool:
+        def confirm(player: PlayerChoice, _in_game_date: str) -> bool:
             return (
                 self.show_warning(
                     title="Confirm Player Sale",
                     message=(
-                        f"Are you sure you want to sell {player_name}? "
+                        f"Are you sure you want to sell {player['label']}? "
                         "This action cannot be undone."
                     ),
                     options=["Cancel", "Sell Player"],
@@ -337,12 +342,12 @@ class LeftPlayerFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
     def _retire_player(self) -> None:
         """Confirm and process a player's retirement."""
 
-        def confirm(player_name: str, _in_game_date: str) -> bool:
+        def confirm(player: PlayerChoice, _in_game_date: str) -> bool:
             return (
                 self.show_warning(
                     title="Confirm Retirement",
                     message=(
-                        f"Are you sure you want to retire {player_name}? "
+                        f"Are you sure you want to retire {player['label']}? "
                         "This action cannot be undone."
                     ),
                     options=["Cancel", "Retire Player"],
@@ -372,8 +377,8 @@ class LeftPlayerFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
             return
         length_seasons = LOAN_LENGTH_CHOICES[self.loan_length_var.get()]
         self._run_transfer(
-            lambda name, date: self.controller.loan_out_player(
-                name, date, length_seasons, wage_percentage
+            lambda player_id, date: self.controller.loan_out_player(
+                player_id, date, length_seasons, wage_percentage
             ),
             started="Initiating loan-out for player",
             success_title="Player Loaned Out",
@@ -398,9 +403,9 @@ class LeftPlayerFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
     def _end_loan_in_player(self) -> None:
         """Process the end of a loan-in, warning first if it is not yet due."""
 
-        def confirm(player_name: str, in_game_date: str) -> bool:
+        def confirm(player: PlayerChoice, in_game_date: str) -> bool:
             scheduled_end = self.controller.check_early_loan_end(
-                player_name, in_game_date
+                player["id"], in_game_date
             )
             if scheduled_end is None:
                 return True
@@ -408,7 +413,7 @@ class LeftPlayerFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
                 self.show_warning(
                     title="Loan Not Finished",
                     message=(
-                        f"{player_name}'s loan isn't due to end until "
+                        f"{player['label']}'s loan isn't due to end until "
                         f"{scheduled_end:%d/%m/%y}. End it now anyway?"
                     ),
                     options=["Cancel", "End Loan"],
@@ -437,25 +442,24 @@ class LeftPlayerFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
             failure_message="Failed to buy {name}. Please try again.",
         )
 
-    def _get_player_name(self) -> str | None:
+    def _get_player(self) -> PlayerChoice | None:
         """Resolve and validate the currently selected player from the dropdown.
 
         Presents a warning dialog when no valid player is selected.
 
         Returns:
-            str | None: Selected player name when valid; otherwise None.
+            PlayerChoice | None: Selected player's id and label when valid;
+            otherwise None.
         """
-        player_name: str | None = self.resolve_selected_player_name(
-            self.player_list_var.get()
-        )
+        player = self.resolve_selected_player(self.player_list_var.get())
 
-        if player_name is None:
+        if player is None:
             self.show_warning(
                 "Selection Error", "Please select a player before performing an action."
             )
-            return
+            return None
 
-        return player_name
+        return player
 
     def _get_in_game_date(self) -> str | None:
         """Read and validate the in-game date required for transfer actions.

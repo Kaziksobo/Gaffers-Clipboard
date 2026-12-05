@@ -39,7 +39,9 @@ from src.contracts.backend import (
     MatchStatsPayload,
     PlayerAttributePayload,
     PlayerBioDict,
+    PlayerChoice,
     PlayerClubStatus,
+    PlayerNameMatch,
     PlayerPerformancePayload,
     PlayerSigningPayload,
     SuspensionDataPayload,
@@ -136,7 +138,7 @@ class App(ctk.CTk):
         }
 
         # Player to pre-select on the financial page (set after adding a player)
-        self._queued_financial_player: str | None = None
+        self._queued_financial_player: int | None = None
 
         # Initialize the data manager
         self._data_manager: DataManager = DataManager(App.PROJECT_ROOT)
@@ -529,7 +531,7 @@ class App(ctk.CTk):
         """
         return self._match_service.get_latest_match_in_game_date()
 
-    def get_last_attribute_update_date(self, name: str) -> datetime | None:
+    def get_last_attribute_update_date(self, player_id: int) -> datetime | None:
         """Retrieve the in-game date of a player's most recent attribute snapshot.
 
         Used by attribute entry frames to sense-check a newly entered in-game
@@ -537,16 +539,16 @@ class App(ctk.CTk):
         `PlayerService.get_last_attribute_update_date`.
 
         Args:
-            name (str): The exact registered name of the player to look up.
+            player_id (int): The id of the player to look up.
 
         Returns:
             datetime | None: The in-game date of the player's most recent
             attribute snapshot, or None if the player doesn't exist or has no
             attribute history yet.
         """
-        return self._player_service.get_last_attribute_update_date(name)
+        return self._player_service.get_last_attribute_update_date(player_id)
 
-    def get_last_financial_reference_date(self, name: str) -> datetime | None:
+    def get_last_financial_reference_date(self, player_id: int) -> datetime | None:
         """Retrieve the best available reference date for a new financial snapshot.
 
         Prefers the player's most recent financial snapshot date, falling back
@@ -554,15 +556,15 @@ class App(ctk.CTk):
         `PlayerService.get_last_financial_reference_date`.
 
         Args:
-            name (str): The exact registered name of the player to look up.
+            player_id (int): The id of the player to look up.
 
         Returns:
             datetime | None: The reference in-game date, or None if the player
             doesn't exist or has no financial or attribute history yet.
         """
-        return self._player_service.get_last_financial_reference_date(name)
+        return self._player_service.get_last_financial_reference_date(player_id)
 
-    def get_injury_date_floor(self, name: str) -> datetime | None:
+    def get_injury_date_floor(self, player_id: int) -> datetime | None:
         """Retrieve the earliest plausible in-game date for a new injury record.
 
         Prefers the player's most recent previous injury date, falling back to
@@ -570,15 +572,15 @@ class App(ctk.CTk):
         `PlayerService.get_injury_date_floor`.
 
         Args:
-            name (str): The exact registered name of the player to look up.
+            player_id (int): The id of the player to look up.
 
         Returns:
             datetime | None: The floor in-game date, or None if the player
             doesn't exist or has neither injury nor attribute history yet.
         """
-        return self._player_service.get_injury_date_floor(name)
+        return self._player_service.get_injury_date_floor(player_id)
 
-    def get_suspension_date_floor(self, name: str) -> datetime | None:
+    def get_suspension_date_floor(self, player_id: int) -> datetime | None:
         """Retrieve the earliest plausible in-game date for a new suspension record.
 
         Prefers the player's most recent previous suspension date, falling back
@@ -586,29 +588,31 @@ class App(ctk.CTk):
         `PlayerService.get_suspension_date_floor`.
 
         Args:
-            name (str): The exact registered name of the player to look up.
+            player_id (int): The id of the player to look up.
 
         Returns:
             datetime | None: The floor in-game date, or None if the player
             doesn't exist or has neither suspension nor attribute history yet.
         """
-        return self._player_service.get_suspension_date_floor(name)
+        return self._player_service.get_suspension_date_floor(player_id)
 
     # --- Squad lookup and identity ---
 
-    def get_all_player_names(
+    def get_all_player_choices(
         self,
         only_outfield: bool = False,
         only_gk: bool = False,
         remove_on_loan: bool = False,
-    ) -> list[str]:
-        """Retrieve a filtered list of registered player names for the active career.
+    ) -> list[PlayerChoice]:
+        """Retrieve the players to offer in a selection widget for the active career.
 
-        Used extensively by UI frames to populate selection widgets like scrollable
-        dropdowns and library lists. The boolean flags allow views to restrict the
-        returned names based on the current context (e.g., hiding loaned out players
-        when picking a starting XI). Delegates the actual data traversal and filtering
-        to `PlayerService.get_all_player_names`.
+        Used extensively by UI frames to populate scrollable dropdowns and library
+        lists. Each choice carries the player's id (their identity) and a display
+        label: the name, with position and age added only when several listed
+        players share a name. The boolean flags let views restrict the players
+        based on the current context (e.g., hiding loaned out players when picking
+        a starting XI). Delegates the traversal and filtering to
+        `PlayerService.get_all_player_choices`.
 
         Args:
             only_outfield (bool, optional): If True, excludes goalkeepers from the list.
@@ -620,13 +624,51 @@ class App(ctk.CTk):
                                              Defaults to False.
 
         Returns:
-            list[str]: A list of player names matching the specified UI criteria.
+            list[PlayerChoice]: Players matching the specified UI criteria.
         """
-        return self._player_service.get_all_player_names(
+        return self._player_service.get_all_player_choices(
             only_outfield=only_outfield, only_gk=only_gk, remove_on_loan=remove_on_loan
         )
 
-    def get_player_bio(self, name: str) -> PlayerBioDict | None:
+    def find_identical_player(
+        self, name: str, position: str | None, age: int | None, nationality: str | None
+    ) -> PlayerNameMatch | None:
+        """Find an existing player with the same name, position, age and nationality.
+
+        The add-player forms use this to refuse a "different player" who would be
+        indistinguishable from one already in the career. Delegates to
+        `PlayerService.find_identical_player`.
+
+        Args:
+            name (str): The typed player name.
+            position (str | None): The player's position.
+            age (int | None): The player's age.
+            nationality (str | None): The player's nationality.
+
+        Returns:
+            PlayerNameMatch | None: The duplicated player, or None.
+        """
+        return self._player_service.find_identical_player(
+            name, position, age, nationality
+        )
+
+    def find_players_named(self, name: str) -> list[PlayerNameMatch]:
+        """Find existing players, current or departed, who have a typed name.
+
+        The add-player forms use this to ask whether a typed name is an update,
+        a re-signing or a different player. Delegates to
+        `PlayerService.find_players_named`.
+
+        Args:
+            name (str): The typed player name.
+
+        Returns:
+            list[PlayerNameMatch]: The matching players with their status; empty
+            when the name is new.
+        """
+        return self._player_service.find_players_named(name)
+
+    def get_player_bio(self, player_id: int) -> PlayerBioDict | None:
         """Retrieve the static biographical details for a specific player.
 
         Used by UI frames (like LeftPlayerFrame or player profile views) to
@@ -634,13 +676,13 @@ class App(ctk.CTk):
         Delegates the exact data lookup to `PlayerService.get_player_bio`.
 
         Args:
-            name (str): The exact registered name of the player to look up.
+            player_id (int): The id of the player to look up.
 
         Returns:
             PlayerBioDict | None: A strictly typed dictionary containing the bio, or
                                   None if the player doesn't exist in the active career.
         """
-        return self._player_service.get_player_bio(name)
+        return self._player_service.get_player_bio(player_id)
 
     # --- Player creation workflow (attributes to save) ---
 
@@ -734,6 +776,15 @@ class App(ctk.CTk):
             data, is_goalkeeper, is_first_page
         )
 
+    def buffer_player_id(self, player_id: int | None) -> None:
+        """Stage which existing player the buffered attributes are for.
+
+        Args:
+            player_id (int | None): Id of the existing player being updated or
+                re-signed, or None when the staged player is new.
+        """
+        self._buffer_service.buffer_player_id(player_id)
+
     def buffer_player_signing(self, signing: PlayerSigningPayload | None) -> None:
         """Stage how the player being saved joins the club.
 
@@ -746,7 +797,7 @@ class App(ctk.CTk):
         """
         self._buffer_service.buffer_player_signing(signing)
 
-    def get_player_club_status(self, name: str) -> PlayerClubStatus | None:
+    def get_player_club_status(self, player_id: int) -> PlayerClubStatus | None:
         """Describe where a player stands with the club.
 
         Drives which transfer actions the Sell/Loan page offers for the selected
@@ -754,16 +805,16 @@ class App(ctk.CTk):
         Delegates to `PlayerService.get_club_status`.
 
         Args:
-            name (str): The registered name of the player.
+            player_id (int): The id of the player.
 
         Returns:
             PlayerClubStatus | None: Status, loan end date and departure date, or
             None when the player is unknown.
         """
-        return self._player_service.get_club_status(name)
+        return self._player_service.get_club_status(player_id)
 
     def check_early_loan_end(
-        self, player_name: str, in_game_date: str
+        self, player_id: int, in_game_date: str
     ) -> datetime | None:
         """Return the scheduled loan end if ending the loan on this date is early.
 
@@ -771,46 +822,46 @@ class App(ctk.CTk):
         Delegates to `PlayerService.check_early_loan_end`.
 
         Args:
-            player_name (str): The registered name of the player.
+            player_id (int): The id of the player.
             in_game_date (str): The in-game date the loan would end.
 
         Returns:
             datetime | None: The scheduled end when the date is earlier; otherwise
             None (including when the end is unknown).
         """
-        return self._player_service.check_early_loan_end(player_name, in_game_date)
+        return self._player_service.check_early_loan_end(player_id, in_game_date)
 
-    def player_has_financial_data(self, name: str) -> bool:
+    def player_has_financial_data(self, player_id: int) -> bool:
         """Report whether a player has at least one financial snapshot.
 
         Args:
-            name (str): The exact registered name of the player to look up.
+            player_id (int): The id of the player to look up.
 
         Returns:
             bool: True if the player has financial history; False if they have
             none or do not exist.
         """
-        return self._player_service.has_financial_data(name)
+        return self._player_service.has_financial_data(player_id)
 
-    def queue_financial_player(self, name: str | None) -> None:
+    def queue_financial_player(self, player_id: int | None) -> None:
         """Remember a player for the financial page to pre-select on next show.
 
         Args:
-            name (str | None): Player to pre-select, or None to clear the queue.
+            player_id (int | None): Player to pre-select, or None to clear the queue.
         """
-        self._queued_financial_player = name
+        self._queued_financial_player = player_id
 
-    def consume_queued_financial_player(self) -> str | None:
+    def consume_queued_financial_player(self) -> int | None:
         """Return and clear the player queued for the financial page.
 
         Returns:
-            str | None: The queued player name, or None if none is queued.
+            int | None: The queued player id, or None if none is queued.
         """
-        name = self._queued_financial_player
+        player_id = self._queued_financial_player
         self._queued_financial_player = None
-        return name
+        return player_id
 
-    def save_player(self) -> str:
+    def save_player(self) -> PlayerChoice:
         """Commit fully buffered player data to persistent storage.
 
         Acts as the final submission step for player creation/updating UIs. It retrieves
@@ -822,7 +873,8 @@ class App(ctk.CTk):
         can correct their UI inputs without losing their progress.
 
         Returns:
-            str: The name of the player that was saved.
+            PlayerChoice: The id and name of the player that was saved (new or
+            existing).
 
         Raises:
             IncompleteDataError: If required buffered player data is missing.
@@ -830,23 +882,24 @@ class App(ctk.CTk):
                 saving the player.
         """
         buffered_player: BufferedPlayer = self._buffer_service.get_buffered_player()
-        self._player_service.save_player(
+        saved_id = self._player_service.save_player(
             player_name=buffered_player.player_name,
             attributes=buffered_player.attributes,
             position=buffered_player.position,
             in_game_date=buffered_player.in_game_date,
             is_gk=buffered_player.is_goalkeeper,
             signing=buffered_player.signing,
+            player_id=buffered_player.player_id,
         )
         # Reset buffer only after a successful save so users can retry on failure.
         self._buffer_service.reset_player_buffer()
-        return buffered_player.player_name
+        return {"id": saved_id, "label": buffered_player.player_name}
 
     # --- Player status and events workflow ---
 
     def save_financial_data(
         self,
-        player_name: str,
+        player_id: int,
         financial_data: FinancialDataPayload,
         in_game_date: str,
     ) -> None:
@@ -860,7 +913,7 @@ class App(ctk.CTk):
         `PlayerService.save_financial_data`.
 
         Args:
-            player_name (str): The exact registered name of the player.
+            player_id (int): The id of the player.
             financial_data (FinancialDataPayload): Structured payload containing wage,
                                                    value, and contract details.
             in_game_date (str): The EA FC in-game date the financial change occurred.
@@ -871,12 +924,12 @@ class App(ctk.CTk):
                 saving financial data.
         """
         self._player_service.save_financial_data(
-            player_name, financial_data, in_game_date
+            player_id, financial_data, in_game_date
         )
 
     def add_injury_record(
         self,
-        player_name: str,
+        player_id: int,
         injury_data: InjuryDataPayload,
     ) -> None:
         """Append a new injury event to a player's medical history.
@@ -886,7 +939,7 @@ class App(ctk.CTk):
         validation and disk I/O to `PlayerService.add_injury_record`.
 
         Args:
-            player_name (str): The exact registered name of the player.
+            player_id (int): The id of the player.
             injury_data (InjuryDataPayload): A strictly typed dictionary containing
                                              injury specifics (e.g., type, duration).
 
@@ -895,11 +948,11 @@ class App(ctk.CTk):
             DataPersistenceError: If validation or persistence fails while
                 saving injury data.
         """
-        self._player_service.add_injury_record(player_name, injury_data)
+        self._player_service.add_injury_record(player_id, injury_data)
 
     def add_suspension_record(
         self,
-        player_name: str,
+        player_id: int,
         suspension_data: SuspensionDataPayload,
     ) -> None:
         """Append a new suspension event to a player's disciplinary history.
@@ -910,7 +963,7 @@ class App(ctk.CTk):
         `PlayerService.add_suspension_record`.
 
         Args:
-            player_name (str): The exact registered name of the player.
+            player_id (int): The id of the player.
             suspension_data (SuspensionDataPayload): A strictly typed dictionary
                 containing suspension specifics (e.g., reason, matches out).
 
@@ -919,11 +972,11 @@ class App(ctk.CTk):
             DataPersistenceError: If validation or persistence fails while
                 saving suspension data.
         """
-        self._player_service.add_suspension_record(player_name, suspension_data)
+        self._player_service.add_suspension_record(player_id, suspension_data)
 
     def loan_out_player(
         self,
-        player_name: str,
+        player_id: int,
         in_game_date: str,
         length_seasons: float,
         wage_percentage: int,
@@ -931,11 +984,11 @@ class App(ctk.CTk):
         """Record a player being loaned out to another club.
 
         Used by transfer management UI frames. A loaned-out player is hidden by
-        `get_all_player_names(remove_on_loan=True)` so they are omitted from
+        `get_all_player_choices(remove_on_loan=True)` so they are omitted from
         matchday squads. Delegates to `PlayerService.loan_out_player`.
 
         Args:
-            player_name (str): The exact registered name of the player.
+            player_id (int): The id of the player.
             in_game_date (str): The EA FC in-game date the loan began.
             length_seasons (float): Agreed length of the loan: 0.5, 1 or 2 seasons.
             wage_percentage (int): Share (0-100) of the player's wage the other
@@ -943,62 +996,62 @@ class App(ctk.CTk):
                 The loan ends automatically once an update is dated after it.
 
         Raises:
-            IncompleteDataError: If the player name or date is missing.
+            IncompleteDataError: If the date is missing.
             DataPersistenceError: If persistence fails while recording the loan.
         """
         self._player_service.loan_out_player(
-            player_name, in_game_date, length_seasons, wage_percentage
+            player_id, in_game_date, length_seasons, wage_percentage
         )
 
-    def return_loan_player(self, player_name: str, in_game_date: str) -> None:
+    def return_loan_player(self, player_id: int, in_game_date: str) -> None:
         """Reinstate a loaned-out player back into the active squad.
 
         Triggered when a loan spell ends or is recalled via the UI. Delegates to
         `PlayerService.return_loan_player`.
 
         Args:
-            player_name (str): The exact registered name of the player.
+            player_id (int): The id of the player.
             in_game_date (str): The EA FC in-game date the player returned.
 
         Raises:
-            IncompleteDataError: If the player name or date is missing.
+            IncompleteDataError: If the date is missing.
             DataPersistenceError: If persistence fails while recording the return.
         """
-        self._player_service.return_loan_player(player_name, in_game_date)
+        self._player_service.return_loan_player(player_id, in_game_date)
 
-    def end_loan_in_player(self, player_name: str, in_game_date: str) -> None:
+    def end_loan_in_player(self, player_id: int, in_game_date: str) -> None:
         """End a loan-in, sending the player back to their parent club.
 
         The player leaves the active squad. Delegates to
         `PlayerService.end_loan_in_player`.
 
         Args:
-            player_name (str): The exact registered name of the player.
+            player_id (int): The id of the player.
             in_game_date (str): The EA FC in-game date the loan ended.
 
         Raises:
-            IncompleteDataError: If the player name or date is missing.
+            IncompleteDataError: If the date is missing.
             DataPersistenceError: If persistence fails or the player is not on loan.
         """
-        self._player_service.end_loan_in_player(player_name, in_game_date)
+        self._player_service.end_loan_in_player(player_id, in_game_date)
 
-    def buy_loaned_player(self, player_name: str, in_game_date: str) -> None:
+    def buy_loaned_player(self, player_id: int, in_game_date: str) -> None:
         """Permanently buy a player who is currently on loan to the club.
 
         The player stays in the squad under the same record. Delegates to
         `PlayerService.buy_loaned_player`.
 
         Args:
-            player_name (str): The exact registered name of the player.
+            player_id (int): The id of the player.
             in_game_date (str): The EA FC in-game date of the purchase.
 
         Raises:
-            IncompleteDataError: If the player name or date is missing.
+            IncompleteDataError: If the date is missing.
             DataPersistenceError: If persistence fails or the player is not on loan.
         """
-        self._player_service.buy_loaned_player(player_name, in_game_date)
+        self._player_service.buy_loaned_player(player_id, in_game_date)
 
-    def sell_player(self, player_name: str, in_game_date: str) -> None:
+    def sell_player(self, player_id: int, in_game_date: str) -> None:
         """Mark a player as sold and remove them from the active squad.
 
         Triggered by UI frames handling transfers. Calling this alters the player's
@@ -1007,30 +1060,30 @@ class App(ctk.CTk):
         updates to `PlayerService.sell_player`.
 
         Args:
-            player_name (str): The exact registered name of the player.
+            player_id (int): The id of the player.
             in_game_date (str): The EA FC in-game date the transfer occurred.
 
         Raises:
             IncompleteDataError: If required sell context fields are missing.
             DataPersistenceError: If persistence fails while marking the player sold.
         """
-        self._player_service.sell_player(player_name, in_game_date)
+        self._player_service.sell_player(player_id, in_game_date)
 
-    def retire_player(self, player_name: str, in_game_date: str) -> None:
+    def retire_player(self, player_id: int, in_game_date: str) -> None:
         """Mark a player as retired and remove them from the active squad.
 
         Like a sale, this hides the player from selection widgets while keeping
         their record and match data. Delegates to `PlayerService.retire_player`.
 
         Args:
-            player_name (str): The exact registered name of the player.
+            player_id (int): The id of the player.
             in_game_date (str): The EA FC in-game date of the retirement.
 
         Raises:
-            IncompleteDataError: If the player name or date is missing.
+            IncompleteDataError: If the date is missing.
             DataPersistenceError: If persistence fails or the player cannot retire.
         """
-        self._player_service.retire_player(player_name, in_game_date)
+        self._player_service.retire_player(player_id, in_game_date)
 
     # --- Match logging workflow (overview to commit) ---
 
@@ -1204,7 +1257,7 @@ class App(ctk.CTk):
         self._buffer_service.buffer_player_performance(performance_data)
 
     def get_buffered_player_performances(
-        self, display_keys: list[str], id_key: str = "player_name", default: str = "-"
+        self, display_keys: list[str], id_key: str = "player_id", default: str = "-"
     ) -> DisplayRows:
         """Retrieve a formatted summary of all players currently staged for this match.
 
@@ -1216,7 +1269,7 @@ class App(ctk.CTk):
         Args:
             display_keys (list[str]): The specific stats to extract for the UI columns.
             id_key (str, optional): The unique identifier key for the row.
-                                    Defaults to "player_name".
+                                    Defaults to "player_id".
             default (str, optional): Fallback string if a stat is missing.
                                      Defaults to "-".
 
@@ -1227,7 +1280,7 @@ class App(ctk.CTk):
             display_keys, id_key, default
         )
 
-    def remove_player_from_buffer(self, player_name: str) -> None:
+    def remove_player_from_buffer(self, player_id: int) -> None:
         """Delete a specific player's staged performance from the current match buffer.
 
         Triggered by UI 'Delete' or 'Retake' buttons in the staging table. It allows
@@ -1236,19 +1289,16 @@ class App(ctk.CTk):
         `BufferService.remove_player_from_buffer`.
 
         Args:
-            player_name (str): The exact name of the player to remove from the buffer.
-
-        Raises:
-            ValueError: If player_name is empty or invalid.
+            player_id (int): The id of the player to remove from the buffer.
         """
         logger.info(
             "Received request to remove buffered player performance for: %s",
-            player_name,
+            player_id,
         )
-        self._buffer_service.remove_player_from_buffer(player_name)
+        self._buffer_service.remove_player_from_buffer(player_id)
         logger.debug(
             "Completed buffered player removal request for: %s",
-            player_name,
+            player_id,
         )
 
     def get_live_match_rating(
@@ -1333,14 +1383,14 @@ class App(ctk.CTk):
     def submit_match_corrections(
         self,
         updated_overview: dict[str, int],
-        updated_performances: dict[str, dict[str, int]],
+        updated_performances: dict[int, dict[str, int]],
     ) -> None:
         """Update the match buffers with manual corrections and re-attempt save.
 
         Args:
             updated_overview: A dictionary of corrected team total stats.
             updated_performances: A nested dictionary mapping each player's
-                name in the buffer to their corrected stat values.
+                id in the buffer to their corrected stat values.
 
         Raises:
             DataDiscrepancyError: If the new manual inputs still do not
@@ -1392,9 +1442,9 @@ class App(ctk.CTk):
         # 1. Update the match overview
         self._buffer_service.update_match_overview(overview_updates)
 
-        # 2. Update each player using their name as the lookup key
-        for player_name, stats in updated_performances.items():
-            self._buffer_service.update_player_performance(player_name, stats)
+        # 2. Update each player using their id as the lookup key
+        for player_id, stats in updated_performances.items():
+            self._buffer_service.update_player_performance(player_id, stats)
 
         # 3. Re-attempt the save
         self.save_buffered_match(force_save=False)
@@ -1475,15 +1525,15 @@ class App(ctk.CTk):
             raise e
 
     # --- Analytics queries ---
-    def get_squad_form(self) -> dict[str, PlayerForm]:
-        """Return current form for every player, keyed by name."""
+    def get_squad_form(self) -> dict[int, PlayerForm]:
+        """Return current form for every player, keyed by player id."""
         histories = self._data_manager.get_player_rating_histories()
         forms = self._analytics_engine.calculate_form_scores(histories)
-        return {form["player_name"]: form for form in forms}
+        return {form["player_id"]: form for form in forms}
 
-    def get_player_form(self, player_name: str) -> PlayerForm | None:
+    def get_player_form(self, player_id: int) -> PlayerForm | None:
         """Return current form for one player, or None if the player isn't found."""
-        player = self._data_manager.find_player_by_name(player_name)
+        player = self._data_manager.find_player_by_id(player_id)
         if player is None:
             return None
         histories = self._data_manager.get_player_rating_histories({player.id})

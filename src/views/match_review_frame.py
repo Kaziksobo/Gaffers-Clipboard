@@ -65,7 +65,10 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
         # State tracking for the dynamically generated variables
         self.team_vars: dict[str, ctk.StringVar] = {}
         # Structure: { "stat_name": { player_index: ("Player Name", StringVar) } }
-        self.player_vars: dict[str, dict[int, tuple[str, ctk.StringVar]]] = {}
+        # stat -> row index -> (player id, entry variable)
+        self.player_vars: dict[str, dict[int, tuple[int, ctk.StringVar]]] = {}
+        # player id -> display name, for messages about a player's row
+        self.player_names: dict[int, str] = {}
 
         # New tracking for live player sums
         self.player_totals_vars: dict[str, ctk.StringVar] = {}
@@ -194,6 +197,7 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
 
         self.team_vars.clear()
         self.player_vars.clear()
+        self.player_names.clear()
 
         outfield_performances: list[PlayerPerformancePayload] = [
             performance
@@ -291,6 +295,8 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
             self.player_vars[stat] = {}
             for p_idx, performance in enumerate(outfield_performances):
                 player_name: str = performance.get("player_name", f"Player {p_idx + 1}")
+                player_id: int = performance["player_id"]
+                self.player_names[player_id] = player_name
                 player_val = str(performance.get(stat, 0))
 
                 player_label = ctk.CTkLabel(
@@ -303,7 +309,7 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
                 )
 
                 p_var = ctk.StringVar(value=player_val)
-                self.player_vars[stat][p_idx] = (player_name, p_var)
+                self.player_vars[stat][p_idx] = (player_id, p_var)
 
                 p_var.trace_add("write", lambda *_, s=stat: self._update_live_sum(s))
 
@@ -401,25 +407,25 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
 
     def _collect_updated_review_values(
         self,
-    ) -> tuple[dict[str, int], dict[str, dict[str, int | float]], list[str]]:
+    ) -> tuple[dict[str, int], dict[int, dict[str, int | float]], list[str]]:
         updated_overview: dict[str, int] = {
             stat: int(var.get().strip()) for stat, var in self.team_vars.items()
         }
-        updated_performances: dict[str, dict[str, int | float]] = {}
+        updated_performances: dict[int, dict[str, int | float]] = {}
         stat_keys = list(updated_overview.keys())
 
         for stat, players in self.player_vars.items():
-            for _, (player_name, var) in players.items():
-                if player_name not in updated_performances:
-                    updated_performances[player_name] = {}
-                updated_performances[player_name][stat] = int(var.get().strip())
+            for _, (player_id, var) in players.items():
+                if player_id not in updated_performances:
+                    updated_performances[player_id] = {}
+                updated_performances[player_id][stat] = int(var.get().strip())
 
         return updated_overview, updated_performances, stat_keys
 
     def _submit_manual_corrections(
         self,
         updated_overview: dict[str, int],
-        updated_performances: dict[str, dict[str, int | float]],
+        updated_performances: dict[int, dict[str, int | float]],
     ) -> None:
         logger.info("Attempting to submit manual corrections...")
         self.controller.submit_match_corrections(updated_overview, updated_performances)
@@ -428,7 +434,7 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
     def _handle_remaining_discrepancies(
         self,
         discrepancies: dict[str, dict[str, int | float]],
-        updated_performances: dict[str, dict[str, int | float]],
+        updated_performances: dict[int, dict[str, int | float]],
     ) -> None:
         if self.show_discrepancy_alert(discrepancies):
             try:
@@ -449,7 +455,7 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
     def _repopulate_review_grid(
         self,
         discrepancies: dict[str, dict[str, int | float]],
-        updated_performances: dict[str, dict[str, int | float]],
+        updated_performances: dict[int, dict[str, int | float]],
     ) -> None:
         # Fetch latest buffered payloads so the review grid reflects
         # the controller's current, side-specific overview state.
@@ -458,52 +464,42 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
         )
 
         # Build lookup for outfield performances only.
-        orig_by_name: dict[str, PlayerPerformancePayload] = {}
+        orig_by_id: dict[int, PlayerPerformancePayload] = {}
         for performance in orig_performances:
             if performance.get("performance_type") != "Outfield":
                 continue
-            name = performance.get("player_name")
-            if isinstance(name, str) and name.strip():
-                orig_by_name[name] = performance
+            player_id = performance.get("player_id")
+            if isinstance(player_id, int):
+                orig_by_id[player_id] = performance
 
         performances_payloads: list[PlayerPerformancePayload] = []
-        for player_name, stats in updated_performances.items():
-            player_name = str(player_name).strip()
-            if not player_name:
-                logger.error("Empty player name found in corrections.")
-                self.show_error(
-                    "Invalid Player Name",
-                    (
-                        "Player names cannot be empty. "
-                        "Please verify all player names and try again."
-                    ),
-                )
-                return
-
-            base = orig_by_name.get(player_name, {})
+        for player_id, stats in updated_performances.items():
+            player_name = self.player_names.get(player_id, f"Player {player_id}")
+            base = orig_by_id.get(player_id, {})
             if base:
                 base = cast(PlayerPerformancePayload, base)
             else:
-                # This should be rare since we validate player names on submit,
-                # but if a name is truly missing, this is a breaking error
-                # since we won't have a valid performance record to merge with.
+                # This should be rare since the grid is built from these same
+                # performances, but if one is truly missing, this is a breaking
+                # error since we won't have a valid performance record to merge.
                 logger.error(
-                    f"Player '{player_name}' not found in original performances."
+                    f"Player '{player_name}' (id {player_id}) not found in "
+                    "original performances."
                 )
                 self.show_error(
                     "Player Not Found",
                     (
                         f"Player '{player_name}' not found in original "
-                        "performances. Please verify the player name "
-                        "and try again."
+                        "performances. Please go back and try again."
                     ),
                 )
                 return
 
             perf_type: str = base.get("performance_type", "Outfield")
-            # merge: keep player_name and performance_type,
+            # merge: keep player identity and performance_type,
             # overlay updated stats
             merged_dict = {
+                "player_id": player_id,
                 "player_name": player_name,
                 "performance_type": perf_type,
                 **(base if isinstance(base, dict) else {}),
@@ -521,7 +517,7 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
     def _validate_discrepancy_inputs(
         self,
         updated_overview: dict[str, int],
-        updated_performances: dict[str, dict[str, int | float]],
+        updated_performances: dict[int, dict[str, int | float]],
         stat_keys: list[str],
     ) -> list[str]:
         errors = []
@@ -534,7 +530,8 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
             except (TypeError, ValueError):
                 errors.append(f"Team {k} must be a whole number.")
         # per-player validation
-        for player, upd in updated_performances.items():
+        for player_id, upd in updated_performances.items():
+            player = self.player_names.get(player_id, f"Player {player_id}")
             for k in stat_keys:
                 if k in upd:
                     try:

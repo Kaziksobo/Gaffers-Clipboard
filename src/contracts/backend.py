@@ -71,6 +71,8 @@ class PlayerCoreFields:
 class PlayerBioDict(TypedDict):
     """Bio snapshot of a player for UI display."""
 
+    id: int
+    name: str
     age: int
     height: str
     weight: int
@@ -90,6 +92,17 @@ class PlayerSigningPayload(TypedDict):
     loan_wage_percentage: NotRequired[int]
 
 
+class PlayerChoice(TypedDict):
+    """A player offered in a dropdown: the identity (`id`) and its display label.
+
+    The label is the player's name, with position (or age) added only when several
+    listed players share that name.
+    """
+
+    id: int
+    label: str
+
+
 class PlayerClubStatus(TypedDict):
     """Where a player stands with the club, for the transfer and re-sign screens.
 
@@ -103,6 +116,21 @@ class PlayerClubStatus(TypedDict):
         "owned", "loaned_out", "loaned_in", "sold", "retired", "loan_in_ended"
     ]
     loan_end_date: datetime | None
+    left_on: datetime | None
+
+
+class PlayerNameMatch(TypedDict):
+    """An existing player whose name matches a typed one, for the add-player prompt.
+
+    `status` and `left_on` follow `PlayerClubStatus`; `label` is a display label
+    that distinguishes the player from other matches.
+    """
+
+    id: int
+    label: str
+    status: Literal[
+        "owned", "loaned_out", "loaned_in", "sold", "retired", "loan_in_ended"
+    ]
     left_on: datetime | None
 
 
@@ -190,6 +218,7 @@ type MatchOverviewPayload = dict[str, MatchOverviewValue]
 class OutfieldPerformancePayload(TypedDict):
     """Raw outfield performance payload captured from UI/buffer flows."""
 
+    player_id: int
     player_name: str
     performance_type: Literal["Outfield"]
     positions_played: list[PositionType]
@@ -216,6 +245,7 @@ class OutfieldPerformancePayload(TypedDict):
 class GoalkeeperPerformancePayload(TypedDict):
     """Raw goalkeeper performance payload captured from UI/buffer flows."""
 
+    player_id: int
     player_name: str
     performance_type: Literal["GK"]
     shots_against: int
@@ -246,6 +276,7 @@ class PartialPlayerPerformancePayload(TypedDict, total=False):
     `PlayerPerformancePayload`.
     """
 
+    player_id: int
     player_name: str
     performance_type: Literal["Outfield", "GK"]
     positions_played: list[PositionType]
@@ -282,8 +313,13 @@ class PartialPlayerPerformancePayload(TypedDict, total=False):
 
 @dataclass(frozen=True, slots=True)
 class BufferedPlayer:
-    """Normalized staged player payload ready for persistence."""
+    """Normalized staged player payload ready for persistence.
 
+    `player_id` is the existing player being updated or re-signed, or None when
+    the staged player is new.
+    """
+
+    player_id: int | None
     player_name: str
     attributes: PlayerAttributePayload
     position: str

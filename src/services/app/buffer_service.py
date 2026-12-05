@@ -41,7 +41,6 @@ from src.exceptions import (
     IncompleteDataError,
     PlayerNotFoundInBufferError,
 )
-from src.utils import safe_normalize_name
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +61,7 @@ class BufferService:
         """
         self._player_attributes_buffer: PlayerAttributesBuffer = {}
         self._player_signing: PlayerSigningPayload | None = None
+        self._player_id: int | None = None
         self._match_overview_buffer: MatchOverviewPayload = {}
         self._player_performances_buffer: PlayerPerformanceBuffer = []
 
@@ -74,6 +74,7 @@ class BufferService:
         logger.info("Clearing session buffers.")
         self._player_attributes_buffer = {}
         self._player_signing = None
+        self._player_id = None
         self._match_overview_buffer = {}
         self._player_performances_buffer = []
 
@@ -141,6 +142,18 @@ class BufferService:
         logger.info("Buffering player signing: %s", signing and signing["kind"])
         self._player_signing = signing
 
+    def buffer_player_id(self, player_id: int | None) -> None:
+        """Stage which existing player the buffered attributes belong to.
+
+        Cleared with the player buffer. None means the buffered attributes are
+        for a new player; an id means an update to, or re-signing of, that player.
+
+        Args:
+            player_id (int | None): Id of the existing player, or None for new.
+        """
+        logger.info("Buffering player id: %s", player_id)
+        self._player_id = player_id
+
     def get_buffered_player(self) -> BufferedPlayer:
         """
         Prepare buffered player attributes for saving.
@@ -191,6 +204,7 @@ class BufferService:
                 )
 
             return BufferedPlayer(
+                player_id=self._player_id,
                 player_name=player_name,
                 attributes=attributes,
                 position=position,
@@ -220,6 +234,7 @@ class BufferService:
         logger.info("Resetting player attributes buffer for new entry.")
         self._player_attributes_buffer = {}
         self._player_signing = None
+        self._player_id = None
 
     # ----------------- Match Buffering Methods -----------------
 
@@ -260,7 +275,7 @@ class BufferService:
         """Stage a single player's performance payload in the session buffer.
 
         Perform shallow validation (ensure the payload is a mapping and contains the
-        required 'player_name') and prevent duplicate buffered entries for the same
+        required 'player_id') and prevent duplicate buffered entries for the same
         player. A copy of the provided mapping is appended to the internal buffer;
         full schema validation and conversion occur when data is committed for
         persistence.
@@ -269,32 +284,31 @@ class BufferService:
             performance_data (PlayerPerformancePayload): Raw perf fields for a player.
 
         Raises:
-            ValueError: If performance_data is not a mapping or missing 'player_name'.
+            ValueError: If performance_data is not a mapping or missing 'player_id'.
             DuplicateRecordError: If an entry for the same player already exists.
         """
-        # validate that data is a dict and contains expected keys (e.g. player_name)
+        # validate that data is a dict and contains expected keys (e.g. player_id)
         if not isinstance(performance_data, dict):
             logger.error(
                 "Attempted to buffer player performance data that is not a dictionary."
             )
             raise ValueError("Player performance data must be a dictionary.")
 
-        if "player_name" not in performance_data:
+        if "player_id" not in performance_data:
             logger.error(
-                "Player performance data is missing the required 'player_name' key."
+                "Player performance data is missing the required 'player_id' key."
             )
-            raise ValueError("Player performance data must include 'player_name' key.")
+            raise ValueError("Player performance data must include 'player_id' key.")
 
         logger.info(
-            "Buffering player performance data for: %s",
+            "Buffering player performance data for: %s (id %s)",
             performance_data.get("player_name", "Unknown"),
+            performance_data["player_id"],
         )
 
         # Check if data for this player has already been buffered
         for dataset in self._player_performances_buffer:
-            if safe_normalize_name(dataset.get("player_name")) == safe_normalize_name(
-                performance_data.get("player_name")
-            ):
+            if dataset.get("player_id") == performance_data["player_id"]:
                 logger.error(
                     "Duplicate player performance detected for %s. Each player's "
                     "performance should only be buffered once per match.",
@@ -304,45 +318,30 @@ class BufferService:
 
         self._player_performances_buffer.append(performance_data)
 
-    def remove_player_from_buffer(self, player_name: str) -> None:
+    def remove_player_from_buffer(self, player_id: int) -> None:
         """
         Remove a player's performance entry from the in-memory session buffer.
 
-        Validate and normalize the provided player name (using safe_normalize_name) then
-        filter self._player_performances_buffer to remove any records whose normalized
-        player_name equals the normalized target. Logs an info message when at least one
-        entry is removed and a warning when no matching entries are found.
+        Filter self._player_performances_buffer to remove any records for the given
+        player id. Logs an info message when at least one entry is removed and a
+        warning when no matching entries are found.
 
         Args:
-            player_name (str): Full player name to remove. Must be a non-empty string.
-
-        Raises:
-            ValueError: If player_name is not a non-empty string after normalization.
+            player_id (int): Id of the player whose entry should be removed.
         """
-        # Normalize the target player name once for robust comparison
-        normalized_target = safe_normalize_name(player_name)
-        if not normalized_target:
-            logger.error(
-                "Attempted to remove a player with an empty or invalid name "
-                "from the buffer."
-            )
-            raise ValueError(
-                "Player name must be a non-empty string to remove from buffer."
-            )
-
         original_count = len(self._player_performances_buffer)
         self._player_performances_buffer = [
             performance
             for performance in self._player_performances_buffer
-            if safe_normalize_name(performance.get("player_name")) != normalized_target
+            if performance.get("player_id") != player_id
         ]
 
         if len(self._player_performances_buffer) < original_count:
-            logger.info("Removed buffered performance for player: %s", player_name)
+            logger.info("Removed buffered performance for player: %s", player_id)
         else:
             logger.warning(
                 "No buffered performance found for player: %s. No entries removed.",
-                player_name,
+                player_id,
             )
 
     def get_buffered_match(self) -> BufferedMatch:
@@ -399,42 +398,39 @@ class BufferService:
         logger.debug("Applied manual corrections to match overview: %s", updates)
 
     def update_player_performance(
-        self, player_name: str, updates: dict[str, int]
+        self, player_id: int, updates: dict[str, int]
     ) -> None:
         """Apply manual statistical corrections to a buffered player.
 
         Args:
-            player_name: The un-normalized name of the player (as displayed in the UI).
+            player_id: The id of the buffered player.
             updates: A dictionary of stat keys and their corrected integer values.
 
         Raises:
-            PlayerNotFoundInBufferError: If the normalized player name is
-                                         not found in the buffer.
+            PlayerNotFoundInBufferError: If the player id is not found in the buffer.
         """
-        norm_name = safe_normalize_name(player_name)
-
         for performance in self._player_performances_buffer:
-            if safe_normalize_name(performance.get("player_name")) == norm_name:
+            if performance.get("player_id") == player_id:
                 perf_map = cast(MutableMapping[str, RawValue], performance)
                 for key, value in updates.items():
                     perf_map[key] = value
                 logger.debug(
-                    "Applied manual corrections to player %s: %s", player_name, updates
+                    "Applied manual corrections to player %s: %s", player_id, updates
                 )
                 return
         # If we reach here the requested player wasn't found in the buffer
         logger.warning(
             "Attempted to apply manual corrections but player not found: %s",
-            player_name,
+            player_id,
         )
-        raise PlayerNotFoundInBufferError(f"Player not found in buffer: {player_name}")
+        raise PlayerNotFoundInBufferError(f"Player not found in buffer: {player_id}")
 
     # ----------------- Buffer Display Methods -----------------
 
     def get_buffered_player_performances(
         self,
         display_keys: list[str],
-        id_key: str = "player_name",
+        id_key: str = "player_id",
         default: str = "-",
     ) -> DisplayRows:
         """Format buffered player performance data for safe, human-readable display.
@@ -455,7 +451,7 @@ class BufferService:
             display_keys (list[str]): Ordered list of keys to include in each record.
             id_key (str, optional): The key used as the unique identifier column.
                                     Records without a non-empty `id_key` are skipped.
-                                    Defaults to "player_name".
+                                    Defaults to "player_id".
             default (str, optional): Placeholder string used when a field is missing,
                                      null, or empty. Defaults to "-".
 

@@ -32,7 +32,12 @@ from typing import cast
 
 import customtkinter as ctk
 
-from src.contracts.backend import OCRScalar, PlayerSigningPayload
+from src.contracts.backend import (
+    OCRScalar,
+    PlayerChoice,
+    PlayerNameMatch,
+    PlayerSigningPayload,
+)
 from src.contracts.ui import (
     EntryFocusMixinHostProtocol,
     FinancialPromptMixinHostProtocol,
@@ -46,6 +51,9 @@ from src.utils import safe_int_conversion
 
 logger = logging.getLogger(__name__)
 
+# Button that adds a typed name as a different player, even if the name exists.
+NEW_PLAYER_OPTION = "Add as a different player"
+
 # Loan lengths offered by the game: UI label and the length in seasons.
 LOAN_LENGTH_CHOICES: dict[str, float] = {
     "6 months (0.5 seasons)": 0.5,
@@ -54,22 +62,35 @@ LOAN_LENGTH_CHOICES: dict[str, float] = {
 }
 
 
+def _ids_by_label(choices: list[PlayerChoice]) -> dict[str, int]:
+    """Map each dropdown label to a player id.
+
+    Players who are identical in every detail the label shows (name, position,
+    age, nationality) share a label, and picking it selects the first of them.
+    """
+    ids: dict[str, int] = {}
+    for choice in choices:
+        ids.setdefault(choice["label"], choice["id"])
+    return ids
+
+
 class FinancialPromptMixin:
     """A feature pack that nudges users to add financials for a saved player."""
 
     def offer_financial_entry(
-        self: FinancialPromptMixinHostProtocol, player_name: str
+        self: FinancialPromptMixinHostProtocol, player_id: int, player_name: str
     ) -> bool:
         """Offer to record financials when a just-saved player has none.
 
         Args:
-            player_name (str): Name of the player that was just saved.
+            player_id (int): Id of the player that was just saved.
+            player_name (str): Display name of that player, for the prompt.
 
         Returns:
             bool: True if the user accepted and the financial page was opened;
             False if the player already has financials or the user declined.
         """
-        if self.controller.player_has_financial_data(player_name):
+        if self.controller.player_has_financial_data(player_id):
             return False
 
         choice = self.show_warning(
@@ -83,7 +104,7 @@ class FinancialPromptMixin:
         if choice != "Add financials now":
             return False
 
-        self.controller.queue_financial_player(player_name)
+        self.controller.queue_financial_player(player_id)
         self.controller.show_frame(self.controller.get_frame_class("AddFinancialFrame"))
         return True
 
@@ -96,25 +117,28 @@ class PlayerDropdownMixin:
         only_gk: bool = False,
         only_outfield: bool = False,
         remove_on_loan: bool = False,
-    ) -> list[str]:
-        """Return available player names or route the user to the library flow.
+    ) -> list[PlayerChoice]:
+        """Return available players or route the user to the library flow.
 
-        Query the active career player library using the provided filters. When
-        no players are available, show a warning and navigate to
-        `PlayerLibraryFrame` so the user can add players first.
+        Query the active career player library using the provided filters and
+        remember which player id each dropdown label stands for. When no players
+        are available, show a warning and navigate to `PlayerLibraryFrame` so the
+        user can add players first.
 
         Args:
-            only_gk (bool): When True, include only goalkeeper names.
-            only_outfield (bool): When True, include only outfield player names.
+            only_gk (bool): When True, include only goalkeepers.
+            only_outfield (bool): When True, include only outfield players.
             remove_on_loan (bool): When True, exclude players marked as on loan.
 
         Returns:
-            list[str]: Filtered player names, or an empty list when none are found.
+            list[PlayerChoice]: Filtered players (id and label), or an empty list
+            when none are found.
         """
-        names: list[str] = self.controller.get_all_player_names(
+        choices: list[PlayerChoice] = self.controller.get_all_player_choices(
             only_gk=only_gk, only_outfield=only_outfield, remove_on_loan=remove_on_loan
         )
-        if not names:
+        self.player_ids_by_label = _ids_by_label(choices)
+        if not choices:
             self.show_warning(
                 title="No Players Found",
                 message="Add players to the library first",
@@ -124,32 +148,28 @@ class PlayerDropdownMixin:
                 self.controller.get_frame_class("PlayerLibraryFrame")
             )
             return []
-        return names
+        return choices
 
-    def resolve_selected_player_name(
+    def resolve_selected_player(
         self: PlayerDropdownMixinHostProtocol,
         selected_value: str | None,
-    ) -> str | None:
-        """Resolve a dropdown value to a valid, existing player name.
+    ) -> PlayerChoice | None:
+        """Resolve a dropdown value to the player it stands for.
 
-        Strip the incoming dropdown value and verify that it resolves to a known
-        player in the active career context.
+        Strip the incoming dropdown value and look it up among the labels the
+        dropdown was last filled with. Anything else, such as the placeholder
+        text, resolves to nobody.
 
         Args:
             selected_value (str | None): Raw value from a player dropdown variable.
 
         Returns:
-            str | None: Normalized player name when it maps to an existing player;
-            otherwise None.
+            PlayerChoice | None: The selected player's id and label, or None when
+            the value is not one of the listed players.
         """
-        if candidate := (selected_value or "").strip():
-            return (
-                candidate
-                if self.controller.get_player_bio(candidate) is not None
-                else None
-            )
-        else:
-            return None
+        candidate = (selected_value or "").strip()
+        player_id = getattr(self, "player_ids_by_label", {}).get(candidate)
+        return None if player_id is None else {"id": player_id, "label": candidate}
 
     def refresh_player_dropdown(
         self: PlayerDropdownMixinHostProtocol,
@@ -167,12 +187,12 @@ class PlayerDropdownMixin:
             only_outfield (bool): When True, include only outfield player names.
             remove_on_loan (bool): When True, exclude players marked as on loan.
         """
-        if names := self.enforce_player_database(
+        if choices := self.enforce_player_database(
             only_gk=only_gk,
             only_outfield=only_outfield,
             remove_on_loan=remove_on_loan,
         ):
-            self.player_dropdown.set_values(names)
+            self.player_dropdown.set_values([choice["label"] for choice in choices])
 
     def refresh_optional_player_dropdown(
         self: PlayerDropdownMixinHostProtocol,
@@ -191,12 +211,14 @@ class PlayerDropdownMixin:
             only_outfield (bool): When True, include only outfield player names.
             remove_on_loan (bool): When True, exclude players marked as on loan.
         """
-        if names := self.controller.get_all_player_names(
+        choices: list[PlayerChoice] = self.controller.get_all_player_choices(
             only_gk=only_gk,
             only_outfield=only_outfield,
             remove_on_loan=remove_on_loan,
-        ):
-            self.player_dropdown.set_values(names)
+        )
+        self.player_ids_by_label = _ids_by_label(choices)
+        if choices:
+            self.player_dropdown.set_values([choice["label"] for choice in choices])
 
 
 class OCRDataMixin:
@@ -272,14 +294,15 @@ class PerformanceSidebarMixin:
     """A feature pack for syncing buffered performance rows with sidebar widgets."""
 
     def remove_player_from_buffer(
-        self: PerformanceSidebarMixinHostProtocol, player_name: str
+        self: PerformanceSidebarMixinHostProtocol, player_id: str | int
     ) -> None:
         """Remove a buffered player and immediately refresh sidebar rows.
 
         Args:
-            player_name (str): Player identifier used by the buffer service.
+            player_id (str | int): Id of the buffered player; sidebar rows hand it
+                over as the text of their id column.
         """
-        self.controller.remove_player_from_buffer(player_name)
+        self.controller.remove_player_from_buffer(int(player_id))
         self.refresh_performance_sidebar()
 
     def refresh_performance_sidebar(self: PerformanceSidebarMixinHostProtocol) -> None:
@@ -289,7 +312,7 @@ class PerformanceSidebarMixin:
         and repopulates the bound performance sidebar.
         """
         buffered_players = self.controller.get_buffered_player_performances(
-            display_keys=["player_name", "positions_played"], id_key="player_name"
+            display_keys=["player_name", "positions_played"], id_key="player_id"
         )
         self.performance_sidebar.populate(buffered_players)
 
@@ -491,82 +514,167 @@ class PlayerSigningMixin:
     def resolve_signing(
         self: PlayerSigningMixinHostProtocol,
         player_name: str,
-        is_existing_player: bool,
-    ) -> tuple[bool, PlayerSigningPayload | None]:
-        """Work out how the player joins the club, confirming a re-signing.
+        selected: PlayerChoice | None,
+        *,
+        position: str | None = None,
+        age: int | None = None,
+        nationality: str | None = None,
+    ) -> tuple[bool, int | None, PlayerSigningPayload | None]:
+        """Work out which player is being saved and how they join the club.
 
-        Reads the loan inputs, and when a typed name belongs to a player who has
-        left the club (sold, or loan ended), asks the user to confirm re-signing
-        them under their existing record.
+        Reads the loan inputs. A player picked from the dropdown is an update of
+        that player. For a typed name that someone in the career already has, asks
+        the user whether this is an update, a re-signing of someone who has left,
+        or a different player who happens to share the name. A different player
+        is refused when they match an existing one on name, position, age and
+        nationality.
 
         Args:
-            player_name (str): The entered or selected player name.
-            is_existing_player (bool): True when picked from the dropdown, which
-                only lists players currently at the club.
+            player_name (str): The typed player name.
+            selected (PlayerChoice | None): The player picked from the dropdown,
+                which only lists players currently at the club, or None.
+            position (str | None): The position entered for the player.
+            age (int | None): The age entered for the player.
+            nationality (str | None): The nationality entered for the player.
 
         Returns:
-            tuple[bool, PlayerSigningPayload | None]: Whether to continue, and the
-            signing details to stage (None for a plain add or update).
+            tuple[bool, int | None, PlayerSigningPayload | None]: Whether to
+            continue, the id of the existing player to update or re-sign (None
+            for a new player), and the signing details to stage (None for a
+            plain add or update).
         """
-        signing: PlayerSigningPayload | None = None
-        if self.loan_in_var.get():
-            wage = safe_int_conversion(self.loan_wage_entry.get())
-            if wage is None or not 0 <= wage <= 100:
-                self.show_error(
-                    "Validation Error",
-                    "Enter the percentage of the player's wage the club pays "
-                    "(0-100) for the loan.",
-                )
-                return False, None
-            if is_existing_player:
+        loan_ok, loan = self._read_loan_signing(selected is not None)
+        if not loan_ok:
+            return False, None, None
+
+        if selected is not None:
+            return True, selected["id"], loan
+
+        matches = self.controller.find_players_named(player_name)
+        if not matches:
+            return True, None, loan
+
+        options = {
+            f"{'Update' if _at_club(match) else 'Re-sign'} {match['label']}": match
+            for match in matches
+        }
+        choice = self.show_warning(
+            title="Player Already Exists",
+            message=_same_name_message(player_name, matches),
+            options=["Cancel", NEW_PLAYER_OPTION, *options],
+        )
+        if choice == NEW_PLAYER_OPTION:
+            if self._refuse_duplicate(player_name, position, age, nationality):
+                return False, None, None
+            return True, None, loan
+        match = options.get(choice or "")
+        if match is None:
+            # Drop anything staged by an earlier attempt, so it cannot be saved.
+            self.controller.buffer_player_signing(None)
+            self.controller.buffer_player_id(None)
+            return False, None, None
+        if _at_club(match):
+            if loan is not None:
                 self.show_error(
                     "Validation Error",
                     "Loan details only apply to a new player, or one who has left "
                     "the club. Untick 'Joining on loan' to update this player.",
                 )
-                return False, None
-            signing = {
-                "kind": "loaned_in",
-                "loan_length_seasons": LOAN_LENGTH_CHOICES[self.loan_length_var.get()],
-                "loan_wage_percentage": wage,
-            }
+                return False, None, None
+            return True, match["id"], None
+        permanent: PlayerSigningPayload = {"kind": "signed"}
+        return True, match["id"], loan or permanent
 
-        club_status = (
-            None
-            if is_existing_player
-            else self.controller.get_player_club_status(player_name)
-        )
-        if club_status is None or club_status["status"] not in (
-            "sold",
-            "retired",
-            "loan_in_ended",
-        ):
-            return True, signing
+    def _refuse_duplicate(
+        self: PlayerSigningMixinHostProtocol,
+        player_name: str,
+        position: str | None,
+        age: int | None,
+        nationality: str | None,
+    ) -> bool:
+        """Refuse a new player who matches an existing one in every shown detail.
 
-        when = club_status["left_on"]
-        when_text = f" on {when:%d/%m/%y}" if when else ""
-        left_texts = {
-            "sold": f"was sold{when_text}",
-            "retired": f"retired{when_text}",
-            "loan_in_ended": f"left the club{when_text} when their loan ended",
-        }
-        left_text = left_texts[club_status["status"]]
-        how_text = "on loan" if signing else "permanently"
-        confirmation = self.show_warning(
-            title="Re-sign Player?",
-            message=(
-                f"{player_name} {left_text}. Add them back {how_text}? "
-                "Their existing record, ratings and history are kept.\n\n"
-                "Players are identified by name. If this is a different player "
-                "with the same name, choose Cancel and give them a distinguishing "
-                "name (such as a middle name or 'Jr')."
-            ),
-            options=["Cancel", "Re-sign Player"],
+        Shows an error popup explaining the problem and what to change.
+
+        Returns:
+            bool: True when the player was refused (a popup was shown).
+        """
+        twin = self.controller.find_identical_player(
+            player_name, position, age, nationality
         )
-        if confirmation != "Re-sign Player":
-            # Drop any signing staged by an earlier attempt, so it cannot be saved.
-            self.controller.buffer_player_signing(None)
+        if twin is None:
+            return False
+        self.show_error(
+            "Duplicate Player",
+            f"{twin['label']} already exists with the same name, position, age "
+            f"and nationality ({position}, {age}, {nationality}), so a different "
+            "player with those details could not be told apart from them.\n\n"
+            "Change at least one of those details (for example the name, age or "
+            "nationality) to add a different player, or go back and choose to "
+            "update the existing player instead.",
+        )
+        self.controller.buffer_player_signing(None)
+        self.controller.buffer_player_id(None)
+        return True
+
+    def _read_loan_signing(
+        self: PlayerSigningMixinHostProtocol, is_existing_player: bool
+    ) -> tuple[bool, PlayerSigningPayload | None]:
+        """Read the 'joining on loan' inputs into a signing payload.
+
+        Returns:
+            tuple[bool, PlayerSigningPayload | None]: Whether the inputs are
+            valid (an error dialog was shown if not), and the loan-in signing
+            when the box is ticked, otherwise None.
+        """
+        if not self.loan_in_var.get():
+            return True, None
+        wage = safe_int_conversion(self.loan_wage_entry.get())
+        if wage is None or not 0 <= wage <= 100:
+            self.show_error(
+                "Validation Error",
+                "Enter the percentage of the player's wage the club pays "
+                "(0-100) for the loan.",
+            )
             return False, None
-        if signing is None:
-            signing = {"kind": "signed"}
-        return True, signing
+        if is_existing_player:
+            self.show_error(
+                "Validation Error",
+                "Loan details only apply to a new player, or one who has left "
+                "the club. Untick 'Joining on loan' to update this player.",
+            )
+            return False, None
+        return True, {
+            "kind": "loaned_in",
+            "loan_length_seasons": LOAN_LENGTH_CHOICES[self.loan_length_var.get()],
+            "loan_wage_percentage": wage,
+        }
+
+
+def _at_club(match: PlayerNameMatch) -> bool:
+    """Return whether a name match is currently part of the club."""
+    return match["status"] in ("owned", "loaned_out", "loaned_in")
+
+
+def _status_text(match: PlayerNameMatch) -> str:
+    """Describe a name match's status in a few words."""
+    when = match["left_on"]
+    when_text = f" on {when:%d/%m/%y}" if when else ""
+    return {
+        "owned": "at the club",
+        "loaned_out": "on loan at another club",
+        "loaned_in": "at the club on loan",
+        "sold": f"sold{when_text}",
+        "retired": f"retired{when_text}",
+        "loan_in_ended": f"left the club{when_text} when their loan ended",
+    }[match["status"]]
+
+
+def _same_name_message(player_name: str, matches: list[PlayerNameMatch]) -> str:
+    """Build the prompt listing the existing players who share a typed name."""
+    listing = "\n".join(f"  - {m['label']}: {_status_text(m)}" for m in matches)
+    return (
+        f"A player called {player_name} already exists:\n{listing}\n\n"
+        "Is this one of them, or a different player with the same name? Updating "
+        "or re-signing keeps their record, ratings and history."
+    )

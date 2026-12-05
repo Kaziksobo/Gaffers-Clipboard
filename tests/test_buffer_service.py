@@ -34,16 +34,35 @@ def test_buffer_match_overview_merges_without_overwriting_non_none(
     assert buffered.match_overview["home_team_name"] == "Valencia CF"
 
 
-def test_buffer_player_performance_rejects_duplicate_name_case_insensitive(
+def test_buffer_player_performance_rejects_the_same_player_twice(
     buffer_service: BufferService,
 ) -> None:
-    """The same player cannot be buffered twice, regardless of name casing/spacing."""
-    buffer_service.buffer_player_performance({"player_name": "V. Jr", "goals": 1})
+    """The same player id cannot be buffered twice, whatever name it carries."""
+    buffer_service.buffer_player_performance(
+        {"player_id": 1, "player_name": "V. Jr", "goals": 1}
+    )
 
     with pytest.raises(DuplicateRecordError):
         buffer_service.buffer_player_performance(
-            {"player_name": "  v. jr  ", "goals": 2}
+            {"player_id": 1, "player_name": "  v. jr  ", "goals": 2}
         )
+
+
+def test_buffer_player_performance_allows_two_players_with_the_same_name(
+    buffer_service: BufferService,
+) -> None:
+    """Players who share a name are separate entries because their ids differ."""
+    buffer_service.buffer_player_performance(
+        {"player_id": 1, "player_name": "Sam Smith", "goals": 1}
+    )
+    buffer_service.buffer_player_performance(
+        {"player_id": 2, "player_name": "Sam Smith", "goals": 0}
+    )
+
+    rows = buffer_service.get_buffered_player_performances(
+        display_keys=["player_name", "goals"]
+    )
+    assert [row["player_id"] for row in rows] == ["1", "2"]
 
 
 def test_get_buffered_player_from_goalkeeper_payload(
@@ -91,28 +110,25 @@ def test_get_buffered_player_requires_both_outfield_pages(
         buffer_service.get_buffered_player()
 
 
-def test_remove_player_from_buffer_uses_normalized_name_matching(
+def test_remove_player_from_buffer_removes_only_the_given_player(
     buffer_service: BufferService,
 ) -> None:
-    """Removing a buffered player should be robust to case/whitespace differences."""
+    """Removing by id leaves a same-name player in the buffer."""
     buffer_service.buffer_player_performance(
-        {
-            "player_name": " Jude Bellingham ",
-            "positions_played": ["CM"],
-        }
+        {"player_id": 1, "player_name": "Sam Smith", "positions_played": ["CM"]}
     )
     buffer_service.buffer_player_performance(
-        {
-            "player_name": "Vinicius Jr",
-            "positions_played": ["LW"],
-        }
+        {"player_id": 2, "player_name": "Sam Smith", "positions_played": ["LW"]}
     )
 
-    buffer_service.remove_player_from_buffer("jude bellingham")
-    rows = buffer_service.get_buffered_player_performances(display_keys=["player_name"])
+    buffer_service.remove_player_from_buffer(1)
+    rows = buffer_service.get_buffered_player_performances(
+        display_keys=["player_name", "positions_played"]
+    )
 
     assert len(rows) == 1
-    assert rows[0]["player_name"] == "Vinicius Jr"
+    assert rows[0]["player_id"] == "2"
+    assert rows[0]["positions_played"] == "LW"
 
 
 # ---------------------------------------------------------------------------
@@ -128,7 +144,7 @@ def test_clear_session_buffers_empties_all_buffers(
         {"name": "Saka", "in_game_date": "01/08/24"}, is_goalkeeper=True
     )
     buffer_service.buffer_match_overview({"in_game_date": "01/08/24"})
-    buffer_service.buffer_player_performance({"player_name": "Saka"})
+    buffer_service.buffer_player_performance({"player_id": 7, "player_name": "Saka"})
 
     buffer_service.clear_session_buffers()
 
@@ -164,7 +180,7 @@ def test_has_unsaved_work_returns_true_when_performances_non_empty(
     buffer_service: BufferService,
 ) -> None:
     """has_unsaved_work returns True when the player performances buffer has data."""
-    buffer_service.buffer_player_performance({"player_name": "Saka"})
+    buffer_service.buffer_player_performance({"player_id": 7, "player_name": "Saka"})
     assert buffer_service.has_unsaved_work() is True
 
 
@@ -282,12 +298,12 @@ def test_buffer_player_performance_raises_for_non_dict(
         buffer_service.buffer_player_performance("not a dict")  # type: ignore[arg-type]
 
 
-def test_buffer_player_performance_raises_when_player_name_key_missing(
+def test_buffer_player_performance_raises_when_player_id_key_missing(
     buffer_service: BufferService,
 ) -> None:
-    """buffer_player_performance raises ValueError when 'player_name' key is absent."""
-    with pytest.raises(ValueError, match="player_name"):
-        buffer_service.buffer_player_performance({"goals": 1})
+    """buffer_player_performance raises ValueError when 'player_id' key is absent."""
+    with pytest.raises(ValueError, match="player_id"):
+        buffer_service.buffer_player_performance({"player_name": "Saka", "goals": 1})
 
 
 # ---------------------------------------------------------------------------
@@ -295,21 +311,13 @@ def test_buffer_player_performance_raises_when_player_name_key_missing(
 # ---------------------------------------------------------------------------
 
 
-def test_remove_player_from_buffer_raises_for_empty_name(
-    buffer_service: BufferService,
-) -> None:
-    """remove_player_from_buffer raises ValueError when given an empty name."""
-    with pytest.raises(ValueError, match="non-empty string"):
-        buffer_service.remove_player_from_buffer("   ")
-
-
 def test_remove_player_from_buffer_is_silent_when_player_not_found(
     buffer_service: BufferService,
 ) -> None:
     """remove_player_from_buffer does not raise when the player is not in the buffer."""
-    buffer_service.buffer_player_performance({"player_name": "Saka"})
+    buffer_service.buffer_player_performance({"player_id": 7, "player_name": "Saka"})
 
-    buffer_service.remove_player_from_buffer("Bellingham")
+    buffer_service.remove_player_from_buffer(99)
 
     rows = buffer_service.get_buffered_player_performances(display_keys=["player_name"])
     assert len(rows) == 1
@@ -338,7 +346,7 @@ def test_reset_match_buffers_clears_match_and_performances(
 ) -> None:
     """reset_match_buffers clears overview and performances but keeps player attr."""
     buffer_service.buffer_match_overview({"in_game_date": "01/08/24"})
-    buffer_service.buffer_player_performance({"player_name": "Saka"})
+    buffer_service.buffer_player_performance({"player_id": 7, "player_name": "Saka"})
     buffer_service.buffer_player_attributes(
         {"name": "Saka", "in_game_date": "01/08/24"}, is_goalkeeper=True
     )
@@ -384,9 +392,11 @@ def test_update_player_performance_applies_corrections(
     buffer_service: BufferService,
 ) -> None:
     """update_player_performance overwrites stats for the named player."""
-    buffer_service.buffer_player_performance({"player_name": "Saka", "goals": 0})
+    buffer_service.buffer_player_performance(
+        {"player_id": 7, "player_name": "Saka", "goals": 0}
+    )
 
-    buffer_service.update_player_performance("Saka", {"goals": 2})
+    buffer_service.update_player_performance(7, {"goals": 2})
 
     rows = buffer_service.get_buffered_player_performances(
         display_keys=["player_name", "goals"]
@@ -398,10 +408,10 @@ def test_update_player_performance_raises_when_player_not_in_buffer(
     buffer_service: BufferService,
 ) -> None:
     """update_player_performance raises PlayerNotFoundInBufferError when not found."""
-    buffer_service.buffer_player_performance({"player_name": "Saka"})
+    buffer_service.buffer_player_performance({"player_id": 7, "player_name": "Saka"})
 
     with pytest.raises(PlayerNotFoundInBufferError):
-        buffer_service.update_player_performance("Bellingham", {"goals": 1})
+        buffer_service.update_player_performance(99, {"goals": 1})
 
 
 # ---------------------------------------------------------------------------
@@ -413,8 +423,10 @@ def test_get_buffered_player_performances_skips_entry_missing_id_key(
     buffer_service: BufferService,
 ) -> None:
     """get_buffered_player_performances skips records that lack a valid id_key."""
-    buffer_service.buffer_player_performance({"player_name": "Saka", "goals": 1})
-    buffer_service._player_performances_buffer.append({"goals": 2})  # no player_name
+    buffer_service.buffer_player_performance(
+        {"player_id": 7, "player_name": "Saka", "goals": 1}
+    )
+    buffer_service._player_performances_buffer.append({"goals": 2})  # no player_id
 
     rows = buffer_service.get_buffered_player_performances(
         display_keys=["player_name", "goals"]
@@ -430,6 +442,7 @@ def test_get_buffered_player_performances_formats_gk_position_as_gk_string(
     """get_buffered_player_performances shows 'GK' for positions_played on GK data."""
     buffer_service.buffer_player_performance(
         {
+            "player_id": 1,
             "player_name": "Raya",
             "performance_type": "GK",
             "positions_played": None,
@@ -449,6 +462,7 @@ def test_get_buffered_player_performances_formats_list_values_as_joined_string(
     """get_buffered_player_performances joins list field values with ', '."""
     buffer_service.buffer_player_performance(
         {
+            "player_id": 7,
             "player_name": "Saka",
             "positions_played": ["RW", "LW"],
         }
@@ -465,10 +479,60 @@ def test_get_buffered_player_performances_replaces_none_with_default(
     buffer_service: BufferService,
 ) -> None:
     """get_buffered_player_performances substitutes default placeholder for None."""
-    buffer_service.buffer_player_performance({"player_name": "Saka", "goals": None})
+    buffer_service.buffer_player_performance(
+        {"player_id": 7, "player_name": "Saka", "goals": None}
+    )
 
     rows = buffer_service.get_buffered_player_performances(
         display_keys=["player_name", "goals"], default="-"
     )
 
     assert rows[0]["goals"] == "-"
+
+
+# ---------------------------------------------------------------------------
+# buffer_player_id
+# ---------------------------------------------------------------------------
+
+
+def test_buffered_player_carries_the_staged_player_id(
+    buffer_service: BufferService,
+) -> None:
+    """The id staged with buffer_player_id comes back on the BufferedPlayer."""
+    buffer_service.buffer_player_attributes(
+        {"name": "Saka", "in_game_date": "01/08/24"}, is_goalkeeper=True
+    )
+    buffer_service.buffer_player_id(12)
+
+    assert buffer_service.get_buffered_player().player_id == 12
+
+
+def test_buffered_player_id_defaults_to_none_for_a_new_player(
+    buffer_service: BufferService,
+) -> None:
+    """With no id staged the buffered player is new."""
+    buffer_service.buffer_player_attributes(
+        {"name": "Saka", "in_game_date": "01/08/24"}, is_goalkeeper=True
+    )
+
+    assert buffer_service.get_buffered_player().player_id is None
+
+
+def test_player_id_is_cleared_with_the_player_buffer(
+    buffer_service: BufferService,
+) -> None:
+    """Resetting the player buffer, or all buffers, forgets the staged id."""
+    for reset in (
+        buffer_service.reset_player_buffer,
+        buffer_service.clear_session_buffers,
+    ):
+        buffer_service.buffer_player_attributes(
+            {"name": "Saka", "in_game_date": "01/08/24"}, is_goalkeeper=True
+        )
+        buffer_service.buffer_player_id(12)
+        reset()
+        buffer_service.buffer_player_attributes(
+            {"name": "Saka", "in_game_date": "01/08/24"}, is_goalkeeper=True
+        )
+
+        assert buffer_service.get_buffered_player().player_id is None

@@ -303,7 +303,7 @@ class PlayerStatsFrame(
             display_keys=["player_name", "positions_played"],
             remove_button=True,
             remove_callback=self.remove_player_from_buffer,
-            id_key="player_name",
+            id_key="player_id",
             title="Buffered Players",
             responsive=True,
             state_callback=lambda collapsed: self.controller.set_sidebar_collapse_state(
@@ -459,9 +459,10 @@ class PlayerStatsFrame(
         repetitive typing.
 
         Args:
-            name (str): Selected player display name from the dropdown.
+            name (str): Selected player display label from the dropdown.
         """
-        bio = self.controller.get_player_bio(name)
+        player = self.resolve_selected_player(name)
+        bio = self.controller.get_player_bio(player["id"]) if player else None
         if bio is None:
             return
 
@@ -619,12 +620,10 @@ class PlayerStatsFrame(
             bool: True when the current player data is buffered successfully;
                 otherwise False.
         """
-        player_name: str | None = self.resolve_selected_player_name(
-            self.player_list_var.get()
-        )
+        player = self.resolve_selected_player(self.player_list_var.get())
 
-        # Validate Player Name first
-        if player_name is None:
+        # Validate the selected player first
+        if player is None:
             self.show_warning(
                 "Validation Error",
                 "Please select a valid player from the dropdown before proceeding.",
@@ -657,7 +656,8 @@ class PlayerStatsFrame(
         if not self._validate_maximums():
             return False
 
-        self.ui_data["player_name"] = player_name
+        self.ui_data["player_id"] = player["id"]
+        self.ui_data["player_name"] = player["label"]
         self.ui_data["performance_type"] = "Outfield"
 
         positions_played: str = self.positions_var.get().strip()
@@ -665,7 +665,7 @@ class PlayerStatsFrame(
         if not self._validate_positions(positions_played):
             return False
 
-        return self._buffer_performance(player_name)
+        return self._buffer_performance(player["label"])
 
     def _collect_and_convert(self, float_keys: set[str]) -> None:
         """Convert stat entry strings into numeric values for validation.

@@ -21,7 +21,9 @@ from src.contracts.backend import (
     OCRStatsResult,
     PlayerAttributePayload,
     PlayerBioDict,
+    PlayerChoice,
     PlayerClubStatus,
+    PlayerNameMatch,
     PlayerPerformancePayload,
     PlayerSigningPayload,
     SuspensionDataPayload,
@@ -124,7 +126,7 @@ class LatestMatchDateControllerProtocol(Protocol):
 class AttributeHistoryDateControllerProtocol(Protocol):
     """Optional controller capability for attribute-snapshot chronology checks."""
 
-    def get_last_attribute_update_date(self, name: str) -> datetime | None:
+    def get_last_attribute_update_date(self, player_id: int) -> datetime | None:
         """Return the in-game date of the player's most recent attribute snapshot."""
 
 
@@ -132,7 +134,7 @@ class AttributeHistoryDateControllerProtocol(Protocol):
 class FinancialHistoryDateControllerProtocol(Protocol):
     """Optional controller capability for financial-snapshot chronology checks."""
 
-    def get_last_financial_reference_date(self, name: str) -> datetime | None:
+    def get_last_financial_reference_date(self, player_id: int) -> datetime | None:
         """Return the best available reference date for a new financial snapshot."""
 
 
@@ -140,7 +142,7 @@ class FinancialHistoryDateControllerProtocol(Protocol):
 class InjuryDateFloorControllerProtocol(Protocol):
     """Optional controller capability for injury-record chronology checks."""
 
-    def get_injury_date_floor(self, name: str) -> datetime | None:
+    def get_injury_date_floor(self, player_id: int) -> datetime | None:
         """Return the earliest plausible in-game date for a new injury record."""
 
 
@@ -148,7 +150,7 @@ class InjuryDateFloorControllerProtocol(Protocol):
 class SuspensionDateFloorControllerProtocol(Protocol):
     """Optional controller capability for suspension-record chronology checks."""
 
-    def get_suspension_date_floor(self, name: str) -> datetime | None:
+    def get_suspension_date_floor(self, player_id: int) -> datetime | None:
         """Return the earliest plausible in-game date for a new suspension record."""
 
 
@@ -192,15 +194,15 @@ class WarningDialogProtocol(Protocol):
 class PlayerLookupControllerProtocol(Protocol):
     """Controller capability for player listing and identity lookups."""
 
-    def get_all_player_names(
+    def get_all_player_choices(
         self,
         only_outfield: bool = False,
         only_gk: bool = False,
         remove_on_loan: bool = False,
-    ) -> list[str]:
-        """Return filtered player names for dropdown selection."""
+    ) -> list[PlayerChoice]:
+        """Return filtered players (id and display label) for dropdown selection."""
 
-    def get_player_bio(self, name: str) -> PlayerBioDict | None:
+    def get_player_bio(self, player_id: int) -> PlayerBioDict | None:
         """Return player bio details when a matching player exists."""
 
 
@@ -217,14 +219,14 @@ class PlayerDropdownControllerProtocol(
 class FinancialPromptControllerProtocol(Protocol):
     """Controller capability for prompting and pre-selecting financial entry."""
 
-    def player_has_financial_data(self, name: str) -> bool:
+    def player_has_financial_data(self, player_id: int) -> bool:
         """Return whether the player has at least one financial snapshot."""
 
-    def queue_financial_player(self, name: str | None) -> None:
-        """Queue a player for the financial page to pre-select, or clear it."""
+    def queue_financial_player(self, player_id: int | None) -> None:
+        """Queue a player (by id) for the financial page to pre-select, or clear."""
 
-    def consume_queued_financial_player(self) -> str | None:
-        """Return and clear the player queued for the financial page."""
+    def consume_queued_financial_player(self) -> int | None:
+        """Return and clear the player id queued for the financial page."""
 
 
 @runtime_checkable
@@ -233,7 +235,7 @@ class FinancialSaveControllerProtocol(Protocol):
 
     def save_financial_data(
         self,
-        player_name: str,
+        player_id: int,
         financial_data: FinancialDataPayload,
         in_game_date: str,
     ) -> None:
@@ -246,7 +248,7 @@ class InjuryRecordControllerProtocol(Protocol):
 
     def add_injury_record(
         self,
-        player_name: str,
+        player_id: int,
         injury_data: InjuryDataPayload,
     ) -> None:
         """Persist an injury record for the selected player."""
@@ -258,7 +260,7 @@ class SuspensionRecordControllerProtocol(Protocol):
 
     def add_suspension_record(
         self,
-        player_name: str,
+        player_id: int,
         suspension_data: SuspensionDataPayload,
     ) -> None:
         """Persist a suspension record for the selected player."""
@@ -360,35 +362,35 @@ class PlayerAttributeProcessorControllerProtocol(Protocol):
 class PlayerTransferControllerProtocol(Protocol):
     """Controller capability for selling and loan-state player actions."""
 
-    def sell_player(self, player_name: str, in_game_date: str) -> None:
+    def sell_player(self, player_id: int, in_game_date: str) -> None:
         """Sell the selected player on the provided in-game date."""
 
-    def retire_player(self, player_name: str, in_game_date: str) -> None:
+    def retire_player(self, player_id: int, in_game_date: str) -> None:
         """Retire the selected player on the provided in-game date."""
 
     def loan_out_player(
         self,
-        player_name: str,
+        player_id: int,
         in_game_date: str,
         length_seasons: float,
         wage_percentage: int,
     ) -> None:
         """Loan out the selected player for 0.5, 1 or 2 seasons from the date."""
 
-    def return_loan_player(self, player_name: str, in_game_date: str) -> None:
+    def return_loan_player(self, player_id: int, in_game_date: str) -> None:
         """Return the selected player from loan on the provided in-game date."""
 
-    def end_loan_in_player(self, player_name: str, in_game_date: str) -> None:
+    def end_loan_in_player(self, player_id: int, in_game_date: str) -> None:
         """End the selected loaned-in player's loan on the provided in-game date."""
 
-    def buy_loaned_player(self, player_name: str, in_game_date: str) -> None:
+    def buy_loaned_player(self, player_id: int, in_game_date: str) -> None:
         """Permanently buy the selected loaned-in player on the in-game date."""
 
-    def get_player_club_status(self, name: str) -> PlayerClubStatus | None:
+    def get_player_club_status(self, player_id: int) -> PlayerClubStatus | None:
         """Describe where a player stands with the club, or None if unknown."""
 
     def check_early_loan_end(
-        self, player_name: str, in_game_date: str
+        self, player_id: int, in_game_date: str
     ) -> datetime | None:
         """Return the scheduled loan end if the given date is before it."""
 
@@ -452,11 +454,19 @@ class PlayerBufferSaveControllerProtocol(Protocol):
     def buffer_player_signing(self, signing: PlayerSigningPayload | None) -> None:
         """Stage re-signing or loan-in details for the buffered player."""
 
-    def get_player_club_status(self, name: str) -> PlayerClubStatus | None:
-        """Describe where a player stands with the club, or None if unknown."""
+    def buffer_player_id(self, player_id: int | None) -> None:
+        """Stage which existing player the buffered attributes are for (None: new)."""
 
-    def save_player(self) -> str:
-        """Persist the buffered player payload and return the saved player's name."""
+    def find_players_named(self, name: str) -> list[PlayerNameMatch]:
+        """Return existing players, current or departed, with the given name."""
+
+    def find_identical_player(
+        self, name: str, position: str | None, age: int | None, nationality: str | None
+    ) -> PlayerNameMatch | None:
+        """Return the player matching name, position, age and nationality, if any."""
+
+    def save_player(self) -> PlayerChoice:
+        """Persist the buffered player payload and return the saved player."""
 
 
 @runtime_checkable
@@ -473,10 +483,10 @@ class LiveMatchRatingControllerProtocol(Protocol):
 class PlayerFormControllerProtocol(Protocol):
     """Controller capability for reading player form scores."""
 
-    def get_squad_form(self) -> dict[str, PlayerForm]:
-        """Return current form for every player, keyed by player name."""
+    def get_squad_form(self) -> dict[int, PlayerForm]:
+        """Return current form for every player, keyed by player id."""
 
-    def get_player_form(self, player_name: str) -> PlayerForm | None:
+    def get_player_form(self, player_id: int) -> PlayerForm | None:
         """Return current form for one player, or None if the player is not found."""
 
 
@@ -617,7 +627,7 @@ class MatchReviewControllerProtocol(
     def submit_match_corrections(
         self,
         updated_overview: dict[str, int],
-        updated_performances: dict[str, dict[str, int]],
+        updated_performances: dict[int, dict[str, int]],
     ) -> None:
         """Accept corrected team and player stats for re-validation and saving."""
 
@@ -668,14 +678,15 @@ class PlayerDropdownMixinHostProtocol(WarningDialogProtocol, Protocol):
 
     controller: PlayerDropdownControllerProtocol
     player_dropdown: DropdownValuesWidgetProtocol
+    player_ids_by_label: dict[str, int]
 
     def enforce_player_database(
         self,
         only_gk: bool = False,
         only_outfield: bool = False,
         remove_on_loan: bool = False,
-    ) -> list[str]:
-        """Validate and return player names suitable for dropdown population."""
+    ) -> list[PlayerChoice]:
+        """Validate and return players suitable for dropdown population."""
 
 
 @runtime_checkable
@@ -714,6 +725,20 @@ class PlayerSigningMixinHostProtocol(WarningDialogProtocol, Protocol):
     def apply_loan_controls_state(self) -> None:
         """Enable or disable the loan detail inputs to match the loan checkbox."""
 
+    def _refuse_duplicate(
+        self,
+        player_name: str,
+        position: str | None,
+        age: int | None,
+        nationality: str | None,
+    ) -> bool:
+        """Refuse a new player who duplicates an existing one, showing a popup."""
+
+    def _read_loan_signing(
+        self, is_existing_player: bool
+    ) -> tuple[bool, PlayerSigningPayload | None]:
+        """Read the loan inputs into a signing payload, reporting invalid input."""
+
 
 @runtime_checkable
 class PerformanceBufferControllerProtocol(Protocol):
@@ -722,12 +747,12 @@ class PerformanceBufferControllerProtocol(Protocol):
     def get_buffered_player_performances(
         self,
         display_keys: list[str],
-        id_key: str = "player_name",
+        id_key: str = "player_id",
         default: str = "-",
     ) -> DisplayRows:
         """Return currently buffered player performances for display."""
 
-    def remove_player_from_buffer(self, player_name: str) -> None:
+    def remove_player_from_buffer(self, player_id: int) -> None:
         """Remove a single player from the staged performance buffer."""
 
 
