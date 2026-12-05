@@ -17,6 +17,19 @@ logger = logging.getLogger(__name__)
 
 AUTO_CLOSE_SENTINEL = "__AUTO_CLOSE__"
 
+# Buttons share one row up to this many, or this many label characters in total.
+MAX_ROW_BUTTONS = 3
+MAX_ROW_LABEL_CHARS = 40
+# Titles wrap to this share of the popup width, ignoring widths below the minimum
+# (reported before the window is laid out).
+TITLE_WRAP_RATIO = 0.9
+MIN_WRAP_WIDTH = 100
+# The message area is never squeezed below this height (it scrolls instead); the
+# popup grows to make room for a tall title and its buttons, which scale with the
+# window's fonts.
+MIN_MESSAGE_HEIGHT = 110
+CHROME_PADDING = 70
+
 
 class CustomAlert(ctk.CTkToplevel):
     """A custom popup designed to show errors, warnings and success messages.
@@ -68,9 +81,9 @@ class CustomAlert(ctk.CTkToplevel):
 
         self._timer_id: str | None = None
         self._poll_id: str | None = None
-        self._parent_registered_wrapping_widgets: list[ctk.CTkLabel] = []
 
         self.user_choice: str | None = None
+        self._stack_buttons: bool = self._should_stack_buttons()
 
         self._setup_window()
         self._build_ui()
@@ -109,6 +122,17 @@ class CustomAlert(ctk.CTkToplevel):
 
         return str(option), default_hover
 
+    def _should_stack_buttons(self) -> bool:
+        """Return whether the buttons need their own rows to fit the popup.
+
+        A row of more than three buttons, or labels that are long in total, would
+        run past the popup's edges, so those are stacked one per row instead.
+        """
+        labels = [self._option_label(option) for option in self.options]
+        return len(labels) > MAX_ROW_BUTTONS or (
+            sum(len(label) for label in labels) > MAX_ROW_LABEL_CHARS
+        )
+
     def _option_label(self, option: AlertOption) -> str:
         """Return the display label for a normalized option."""
         label, _hover = self._resolve_option_config(option, "")
@@ -137,6 +161,7 @@ class CustomAlert(ctk.CTkToplevel):
         else:
             popup_width = 600
             popup_height = 400
+        self._popup_width: int = popup_width
 
         def get_screen_center() -> tuple[int, int]:
             screen_width: int = self.winfo_screenwidth()
@@ -169,7 +194,10 @@ class CustomAlert(ctk.CTkToplevel):
             )
             center_x, center_y = get_screen_center()
 
+        self._popup_height: int = popup_height
+        self._popup_y: int = center_y
         self.geometry(f"{popup_width}x{popup_height}+{center_x}+{center_y}")
+        self._popup_x: int = center_x
 
         self.lift()  # Bring the popup to the front
         self.focus_force()  # Focus on the popup window
@@ -214,24 +242,26 @@ class CustomAlert(ctk.CTkToplevel):
             text=self.title_text,
             font=self.fonts["title"],
             text_color=accent_color,
+            wraplength=int(self._popup_width * TITLE_WRAP_RATIO),
         )
         title.pack(pady=10)
 
-        # Register the title label with the parent view's responsive wrapping
-        # so it uses the same dynamic wraplength calculation as other headings.
-        with contextlib.suppress(Exception):
-            if hasattr(self.parent, "register_wrapping_widget"):
-                # Use a high ratio so the heading wraps close to the popup width
-                self.parent.register_wrapping_widget(title, width_ratio=0.6)
-                self._parent_registered_wrapping_widgets.append(title)
+        # Wrap the title to the popup's own width, the same way view frames wrap
+        # their headings (`BaseViewFrame.register_wrapping_widget`): the label's
+        # wraplength follows a ratio of the container's width on every resize.
+        # That mechanism measures the parent *frame*, whose size does not change
+        # when a popup opens, so it never wrapped a long title here; the popup
+        # tracks its own container instead.
+        self._title_label: ctk.CTkLabel = title
+        main_container.bind("<Configure>", self._wrap_title_to_width)
         # Message textbox (uses CTkTextbox's built-in scrollbar)
         message_textbox: ctk.CTkTextbox = ctk.CTkTextbox(
             main_container,
             font=self.fonts["body"],
             border_width=0,
             wrap="word",
+            height=MIN_MESSAGE_HEIGHT,
         )
-        message_textbox.pack(fill="both", expand=True, padx=5, pady=5)
 
         message_textbox.insert("0.0", self.message_text)
         message_textbox.configure(state="disabled")
@@ -242,7 +272,14 @@ class CustomAlert(ctk.CTkToplevel):
 
         # Buttons frame (will use CTk theme default background)
         buttons_frame: ctk.CTkFrame = ctk.CTkFrame(main_container)
-        buttons_frame.pack(pady=10)
+        # Buttons are packed to the bottom *before* the message, so they always get
+        # their room; the message fills whatever is left (and scrolls if needed).
+        if self._stack_buttons:
+            buttons_frame.pack(side="bottom", fill="x", padx=20, pady=(5, 16))
+        else:
+            buttons_frame.pack(side="bottom", pady=(10, 16))
+        message_textbox.pack(fill="both", expand=True, padx=5, pady=5)
+        self._buttons_frame: ctk.CTkFrame = buttons_frame
 
         self._buttons: dict[str, ctk.CTkButton] = {}
 
@@ -256,7 +293,10 @@ class CustomAlert(ctk.CTkToplevel):
                 hover_color=opt_hover,
                 command=lambda opt_text=opt_label: self._button_callback(opt_text),
             )
-            button.pack(side="left", padx=10)
+            if self._stack_buttons:
+                button.pack(fill="x", padx=10, pady=4)
+            else:
+                button.pack(side="left", padx=10)
             with contextlib.suppress(Exception):
                 self._buttons[str(opt_label).lower()] = button
             if index == 0:
@@ -277,6 +317,49 @@ class CustomAlert(ctk.CTkToplevel):
             self.bind(
                 "<Escape>", lambda _event, opt=cancel_option: self._button_callback(opt)
             )
+
+        self._fit_height_to_content()
+
+    def _fit_height_to_content(self) -> None:
+        """Grow the popup so the title, message area and buttons all fit.
+
+        Fonts scale with the main window, so a maximised window gives a taller
+        title and taller buttons than the fixed starting size assumed. This
+        measures what the title and buttons need, keeps a minimum message area,
+        and enlarges the popup (keeping it centred) when the fixed size is short.
+        It never shrinks the popup.
+        """
+        with contextlib.suppress(tk.TclError):
+            self.update_idletasks()
+            needed: int = (
+                self._title_label.winfo_reqheight()
+                + self._buttons_frame.winfo_reqheight()
+                + MIN_MESSAGE_HEIGHT
+                + CHROME_PADDING
+            )
+            if needed <= self._popup_height:
+                return
+            new_y = max(0, self._popup_y - (needed - self._popup_height) // 2)
+            self.geometry(f"{self._popup_width}x{needed}+{self._popup_x}+{new_y}")
+            self._popup_height = needed
+            self._popup_y = new_y
+
+    def _wrap_title_to_width(self, event: tk.Event) -> None:
+        """Wrap the title to a share of the popup's width, updating on resize.
+
+        Mirrors `BaseViewFrame._apply_dynamic_wraps`: ignores tiny widths reported
+        before the window is laid out, then sets the label's wraplength from the
+        container width.
+
+        Args:
+            event (tk.Event): Configure event of the popup's container, carrying
+                its current width.
+        """
+        if event.width > MIN_WRAP_WIDTH:
+            with contextlib.suppress(tk.TclError):
+                self._title_label.configure(
+                    wraplength=int(event.width * TITLE_WRAP_RATIO)
+                )
 
     def _button_callback(self, choice: str) -> None:
         """Handle button clicks based on the alert type and the specific choice made.
@@ -331,18 +414,6 @@ class CustomAlert(ctk.CTkToplevel):
                 pass
             finally:
                 self._poll_id = None
-
-        # Remove any wrapping widgets we registered on the parent to avoid
-        # leaving stale references in the parent's _wrapping_widgets list.
-        with contextlib.suppress(Exception, AttributeError):
-            if getattr(self, "_parent_registered_wrapping_widgets", None) and hasattr(
-                self.parent, "_wrapping_widgets"
-            ):
-                self.parent._wrapping_widgets: list[tuple[ctk.CTkLabel, float]] = [
-                    (w, r)
-                    for (w, r) in self.parent._wrapping_widgets
-                    if w not in self._parent_registered_wrapping_widgets
-                ]
 
         super().destroy()
 
