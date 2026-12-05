@@ -82,20 +82,23 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 - `add_competition(competition)` / `remove_competition(competition)`
 
 **Player management:**
-- `get_all_player_names(...)` → `list[str]`
-- `get_player_bio(name)` → `PlayerBioDict | None`
+- `get_all_player_choices(...)` → `list[PlayerChoice]` — active players as `{id, label}`; the label is the name; when several listed players share a name it becomes `Name (POS)`, `Name (age)` for those who also share a position, then `Name (Nationality)`, then just the name (the id is never shown)
+- `find_identical_player(name, position, age, nationality)` → `PlayerNameMatch | None` — an existing player (current or departed) matching on all four; a "different player" who duplicates one is refused, in the add forms and again in `add_or_update_player`
+- `find_players_named(name)` → `list[PlayerNameMatch]` — existing players, current or departed, with that name (drives the add-player "already exists" prompt)
+- `get_player_bio(player_id)` → `PlayerBioDict | None`
 - `process_player_attributes(...)` — OCR + prefill attributes
 - `buffer_player_attributes(...)` — stage attributes for save
-- `save_player()` → `str` — persist buffered player, returning the saved player's name
+- `buffer_player_id(player_id)` — stage which existing player the attributes are for (`None` = a new player)
+- `save_player()` → `PlayerChoice` — persist buffered player, returning the saved player's id and name
 - `save_financial_data(...)` — persist financial snapshot
 - `add_injury_record(...)` — persist injury record
-- `loan_out_player(player_name, in_game_date, length_seasons, wage_percentage)` / `return_loan_player(player_name, in_game_date)` / `sell_player(player_name, in_game_date)` / `retire_player(player_name, in_game_date)`
-- `end_loan_in_player(player_name, in_game_date)` / `buy_loaned_player(player_name, in_game_date)` — end a loan *into* the club, or buy a loaned-in player permanently
+- `loan_out_player(player_id, in_game_date, length_seasons, wage_percentage)` / `return_loan_player(player_id, in_game_date)` / `sell_player(player_id, in_game_date)` / `retire_player(player_id, in_game_date)`
+- `end_loan_in_player(player_id, in_game_date)` / `buy_loaned_player(player_id, in_game_date)` — end a loan *into* the club, or buy a loaned-in player permanently
 - `buffer_player_signing(signing)` — stage a confirmed re-signing or loan-in (length in seasons + wage %) for the buffered player
-- `get_player_club_status(name)` → `PlayerClubStatus | None` — owned / loaned_out / loaned_in / sold / retired / loan_in_ended, with the scheduled loan end and departure date; drives the Sell/Loan page buttons and the re-sign confirmation
-- `check_early_loan_end(player_name, in_game_date)` → `datetime | None` — the scheduled loan end if the given date is before it (for the early-end warning)
-- `player_has_financial_data(name)` → `bool` — whether the player has any financial snapshot; the add-player forms use it to offer adding financials after a save
-- `queue_financial_player(name)` / `consume_queued_financial_player()` → `str | None` — carry a player name to `AddFinancialFrame` so it opens with that player selected (consuming clears the queue)
+- `get_player_club_status(player_id)` → `PlayerClubStatus | None` — owned / loaned_out / loaned_in / sold / retired / loan_in_ended, with the scheduled loan end and departure date; drives the Sell/Loan page buttons and the re-sign confirmation
+- `check_early_loan_end(player_id, in_game_date)` → `datetime | None` — the scheduled loan end if the given date is before it (for the early-end warning)
+- `player_has_financial_data(player_id)` → `bool` — whether the player has any financial snapshot; the add-player forms use it to offer adding financials after a save
+- `queue_financial_player(player_id)` / `consume_queued_financial_player()` → `int | None` — carry a player id to `AddFinancialFrame` so it opens with that player selected (consuming clears the queue)
 
 **Match workflow:**
 - `process_match_stats()` — OCR the match overview screen
@@ -103,15 +106,15 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 - `process_player_stats(is_goalkeeper)` — OCR a player performance screen
 - `buffer_player_performance(...)` — stage a player performance
 - `get_buffered_player_performances()` → buffer contents
-- `remove_player_from_buffer(player_name)`
+- `remove_player_from_buffer(player_id)`
 - `get_live_match_rating(...)` → `float | None` — calculate rating without saving
 - `get_match_review_context()` — retrieve staged match for review
 - `submit_match_corrections(...)` — apply user edits from review frame
 - `cancel_match_review()`
 - `save_buffered_match(force_save)` — validate and persist the staged match
 - `get_latest_match_in_game_date()` → `datetime | None`
-- `get_squad_form()` → `dict[str, PlayerForm]` — current form for every player, keyed by name
-- `get_player_form(player_name)` → `PlayerForm | None`
+- `get_squad_form()` → `dict[int, PlayerForm]` — current form for every player, keyed by player id
+- `get_player_form(player_id)` → `PlayerForm | None`
 
 ### `DataManager` (`src/data_manager.py`) — what app.py calls
 
@@ -124,8 +127,8 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 - `update_career_metadata(updates)` / `add_competition(...)` / `remove_competition(...)`
 
 **Players:**
-- `find_player_by_name(name)` → `Player | None`
-- `add_or_update_player(...)` — upsert a player record
+- `find_player_by_id(player_id)` → `Player | None`; `find_players_by_name(name)` → `list[Player]` (names are not unique)
+- `add_or_update_player(..., player_id=None)` → `int` — upsert a player record: `None` always creates a new player (even if the name is taken), an id updates or re-signs that player; returns the saved id
 - `add_financial_data(...)` / `add_injury_record(...)`
 - `sell_player(...)` / `retire_player(...)` / `loan_out_player(...)` / `return_loan_player(...)` / `end_loan_in_player(...)` / `buy_loaned_player(...)` — each appends a dated `PlayerMovement`. Every dated write (`add_or_update_player`, `add_financial_data`, `add_injury_record`, `add_suspension_record`, `add_match`, and the transfer methods) first ends any loan whose scheduled end is on or before that write's date, skipping the player(s) the write is about
 - `refresh_players()` — reload players from disk into memory cache
@@ -220,7 +223,7 @@ Key models:
 - `MatchStats` — team-level match statistics
 - `CareerMetadata` / `CareerDetail` — career save configuration
 
-**Club status is a movement history.** `Player.movement_history` (a list of dated `PlayerMovement`: signed, sold, retired, loaned_out, loan_return, loaned_in, loan_in_ended, loan_bought) is the **only stored** record of club status; `Player.sold` / `date_sold` / `loaned` are read-only properties derived from it. Career files from before the history existed carry `sold` / `date_sold` / `loaned` keys instead: a `Player` before-validator reads them once (a `signed` event at the first attribute snapshot, a `sold` event at `date_sold`, an undated loan-out when `loaned`) and they are never written back, so nothing is rewritten until the next save. The signing date is always the first attribute snapshot's date (the add-player form uses one date for both). A player who has left (`not is_active_at_club`) can only be re-added with an explicit signing, under the same record. No club names are stored. Loans out and in store `LoanTerms`: a length (0.5/1/2 seasons) and the wage % paid by the club the player is on loan at (us for a loan in, the other club for a loan out). A loan's end date is `loan_end_date()` in `src/utils.py`: the start of the transfer window it began in (1 Jul or 1 Jan) plus the length; a loan in that ends in the summer ends on 02/07 instead of 01/07. Loans end automatically (movement dated at the scheduled end, `automatic=True`) when a later update arrives, or manually; loans recorded before durations existed have no end date and stay manual. Players are still identified by name (unique); moving to ID-based identity is a roadmap follow-up.
+**Club status is a movement history.** `Player.movement_history` (a list of dated `PlayerMovement`: signed, sold, retired, loaned_out, loan_return, loaned_in, loan_in_ended, loan_bought) is the **only stored** record of club status; `Player.sold` / `date_sold` / `loaned` are read-only properties derived from it. Career files from before the history existed carry `sold` / `date_sold` / `loaned` keys instead: a `Player` before-validator reads them once (a `signed` event at the first attribute snapshot, a `sold` event at `date_sold`, an undated loan-out when `loaned`) and they are never written back, so nothing is rewritten until the next save. The signing date is always the first attribute snapshot's date (the add-player form uses one date for both). A player who has left (`not is_active_at_club`) can only be re-added with an explicit signing, under the same record. No club names are stored. Loans out and in store `LoanTerms`: a length (0.5/1/2 seasons) and the wage % paid by the club the player is on loan at (us for a loan in, the other club for a loan out). A loan's end date is `loan_end_date()` in `src/utils.py`: the start of the transfer window it began in (1 Jul or 1 Jan) plus the length; a loan in that ends in the summer ends on 02/07 instead of 01/07. Loans end automatically (movement dated at the scheduled end, `automatic=True`) when a later update arrives, or manually; loans recorded before durations existed have no end date and stay manual. Players are identified by **id** everywhere above the data layer (every `App` / `DataManager` player method and every performance payload takes `player_id`); names are display text and need not be unique. Adding a player whose typed name already exists asks whether it is an update, a re-signing or a different player.
 
 Key validation rules already enforced:
 - `distance_sprinted` cannot exceed `distance_covered`
