@@ -187,7 +187,7 @@ def test_every_career_dataset_player_loads_with_consistent_history(
                 else:
                     assert "sold" not in kinds
                     assert "loaned_out" not in kinds
-            assert player.is_active_at_club is (not player.sold)
+            assert player.is_active_at_club is (player.departure_kind is None)
             if raw["attribute_history"]:
                 assert kinds[0] in ("signed", "loaned_in")
     assert checked > 0

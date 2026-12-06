@@ -1,0 +1,41 @@
+{
+  "previous_hash": "2a65b63bccb45b4d49aab5448b69ea46181efc9e5ac433eb5bdb534f8f256a02",
+  "new_hash": "5fde418f2423e9aef1fa39b0728eae794cfd34aab045568c52c2b687759649a5",
+  "backup": "workshop/calibration/candidates/previous_2a65b63b",
+  "sources": {
+    "arsenal_2": {
+      "match_ids": [
+        1,
+        38
+      ],
+      "n_matches": 38
+    },
+    "ipswich_3": {
+      "match_ids": [
+        1,
+        50
+      ],
+      "n_matches": 50
+    },
+    "valencia_cf_1": {
+      "match_ids": [
+        1,
+        157
+      ],
+      "n_matches": 157
+    }
+  },
+  "rare_event_policy": {
+    "floor": 0.08,
+    "full_until_events": 10,
+    "data_only_from_events": 50
+  },
+  "rows_per_position": {
+    "CB": 633,
+    "CDM": 378,
+    "CM": 540,
+    "Fullback": 634,
+    "ST": 354,
+    "Winger": 552
+  }
+}

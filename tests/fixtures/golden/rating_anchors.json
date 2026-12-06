@@ -41,7 +41,7 @@
       "career": "arsenal_2",
       "match_id": 26,
       "player_id": 29,
-      "expected": 6.6
+      "expected": 6.7
     },
     {
       "label": "st-wasteful@ipswich_3",
@@ -69,21 +69,21 @@
       "career": "valencia_cf_1",
       "match_id": 129,
       "player_id": 77,
-      "expected": 9.3
+      "expected": 9.4
     },
     {
       "label": "cm-top@arsenal_2",
       "career": "arsenal_2",
       "match_id": 11,
       "player_id": 33,
-      "expected": 9.0
+      "expected": 8.9
     },
     {
       "label": "cm-top@valencia_cf_1",
       "career": "valencia_cf_1",
       "match_id": 69,
       "player_id": 24,
-      "expected": 9.9
+      "expected": 10.0
     },
     {
       "label": "cm-cdm-blend",
@@ -97,7 +97,7 @@
       "career": "arsenal_2",
       "match_id": 16,
       "player_id": 13,
-      "expected": 8.1
+      "expected": 8.0
     },
     {
       "label": "cdm-pivot-gate@ipswich_3",
@@ -153,14 +153,14 @@
       "career": "arsenal_2",
       "match_id": 32,
       "player_id": 24,
-      "expected": 8.8
+      "expected": 8.7
     },
     {
       "label": "cam",
       "career": "ipswich_3",
       "match_id": 22,
       "player_id": 39,
-      "expected": 9.6
+      "expected": 9.5
     },
     {
       "label": "short-cameo",

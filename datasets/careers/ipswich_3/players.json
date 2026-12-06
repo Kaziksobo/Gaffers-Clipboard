@@ -53,6 +53,13 @@
                 "loan_terms": null,
                 "automatic": false,
                 "datetime": null
+            },
+            {
+                "kind": "retired",
+                "in_game_date": "2027-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-11-28T21:42:59.777296"
             }
         ]
     },
@@ -163,6 +170,13 @@
                 "loan_terms": null,
                 "automatic": false,
                 "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2027-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-11-28T21:45:46.299641"
             }
         ]
     },
@@ -198,6 +212,17 @@
                 "kicking": 76,
                 "reflexes": 81,
                 "positioning": 74
+            },
+            {
+                "datetime": "2026-11-28T21:50:16.074827",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "GK",
+                "position_type": "GK",
+                "diving": 77,
+                "handling": 74,
+                "kicking": 76,
+                "reflexes": 82,
+                "positioning": 74
             }
         ],
         "financial_history": [
@@ -213,6 +238,15 @@
             {
                 "datetime": "2026-10-21T22:27:40.500152",
                 "in_game_date": "2026-12-21T00:00:00",
+                "wage": 28000,
+                "market_value": 6500000,
+                "contract_expiry": "2030-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:22:37.007222",
+                "in_game_date": "2027-07-01T00:00:00",
                 "wage": 28000,
                 "market_value": 6500000,
                 "contract_expiry": "2030-06-30T00:00:00",
@@ -264,6 +298,17 @@
                 "kicking": 61,
                 "reflexes": 64,
                 "positioning": 62
+            },
+            {
+                "datetime": "2026-11-28T21:50:36.679961",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "GK",
+                "position_type": "GK",
+                "diving": 63,
+                "handling": 63,
+                "kicking": 61,
+                "reflexes": 64,
+                "positioning": 64
             }
         ],
         "financial_history": [
@@ -272,6 +317,15 @@
                 "in_game_date": "2026-07-01T00:00:00",
                 "wage": 4000,
                 "market_value": 425000,
+                "contract_expiry": "2028-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:23:04.713666",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 4000,
+                "market_value": 525000,
                 "contract_expiry": "2028-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -303,7 +357,7 @@
         "id": 6,
         "name": "Henry Gray",
         "nationality": "New Zealand",
-        "age": 21,
+        "age": 22,
         "height": "6'4\"",
         "weight": 187,
         "positions": [
@@ -348,6 +402,15 @@
                 "in_game_date": "2026-07-03T00:00:00",
                 "wage": 3000,
                 "market_value": 375000,
+                "contract_expiry": "2030-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:23:33.279378",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 3000,
+                "market_value": 550000,
                 "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -477,6 +540,13 @@
                 "loan_terms": null,
                 "automatic": false,
                 "datetime": null
+            },
+            {
+                "kind": "retired",
+                "in_game_date": "2027-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-11-28T21:43:45.863304"
             }
         ]
     },
@@ -560,6 +630,41 @@
                 "slide_tackle": 70,
                 "stand_tackle": 72,
                 "volleys": 40
+            },
+            {
+                "datetime": "2026-11-28T21:52:41.891253",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "LB",
+                "position_type": "Outfield",
+                "acceleration": 80,
+                "sprint_speed": 83,
+                "agility": 74,
+                "balance": 75,
+                "jumping": 77,
+                "stamina": 82,
+                "strength": 70,
+                "aggression": 64,
+                "att_position": 73,
+                "composure": 72,
+                "interceptions": 74,
+                "reactions": 76,
+                "vision": 79,
+                "defensive_awareness": 69,
+                "ball_control": 77,
+                "crossing": 83,
+                "curve": 78,
+                "dribbling": 76,
+                "fk_accuracy": 74,
+                "finishing": 47,
+                "heading_accuracy": 64,
+                "long_pass": 72,
+                "long_shots": 56,
+                "penalties": 52,
+                "short_pass": 78,
+                "shot_power": 66,
+                "slide_tackle": 70,
+                "stand_tackle": 72,
+                "volleys": 40
             }
         ],
         "financial_history": [
@@ -568,6 +673,15 @@
                 "in_game_date": "2026-07-01T00:00:00",
                 "wage": 38000,
                 "market_value": 7000000,
+                "contract_expiry": "2029-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:24:07.370274",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 38000,
+                "market_value": 8500000,
                 "contract_expiry": "2029-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -597,7 +711,7 @@
         "id": 9,
         "name": "Dara O'Shea",
         "nationality": "Ireland",
-        "age": 27,
+        "age": 28,
         "height": "6'2\"",
         "weight": 163,
         "positions": [
@@ -673,6 +787,41 @@
                 "slide_tackle": 76,
                 "stand_tackle": 75,
                 "volleys": 30
+            },
+            {
+                "datetime": "2026-11-28T21:53:40.640925",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "CB",
+                "position_type": "Outfield",
+                "acceleration": 72,
+                "sprint_speed": 73,
+                "agility": 61,
+                "balance": 63,
+                "jumping": 86,
+                "stamina": 75,
+                "strength": 81,
+                "aggression": 75,
+                "att_position": 34,
+                "composure": 63,
+                "interceptions": 76,
+                "reactions": 72,
+                "vision": 42,
+                "defensive_awareness": 78,
+                "ball_control": 62,
+                "crossing": 57,
+                "curve": 37,
+                "dribbling": 52,
+                "fk_accuracy": 28,
+                "finishing": 30,
+                "heading_accuracy": 78,
+                "long_pass": 66,
+                "long_shots": 22,
+                "penalties": 45,
+                "short_pass": 71,
+                "shot_power": 48,
+                "slide_tackle": 77,
+                "stand_tackle": 75,
+                "volleys": 30
             }
         ],
         "financial_history": [
@@ -681,6 +830,15 @@
                 "in_game_date": "2026-07-01T00:00:00",
                 "wage": 40000,
                 "market_value": 4900000,
+                "contract_expiry": "2030-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:25:12.676380",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 40000,
+                "market_value": 5500000,
                 "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -778,6 +936,41 @@
                 "slide_tackle": 73,
                 "stand_tackle": 77,
                 "volleys": 30
+            },
+            {
+                "datetime": "2026-11-28T22:07:44.179653",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "CB",
+                "position_type": "Outfield",
+                "acceleration": 67,
+                "sprint_speed": 66,
+                "agility": 57,
+                "balance": 55,
+                "jumping": 81,
+                "stamina": 71,
+                "strength": 80,
+                "aggression": 79,
+                "att_position": 51,
+                "composure": 72,
+                "interceptions": 75,
+                "reactions": 75,
+                "vision": 57,
+                "defensive_awareness": 78,
+                "ball_control": 72,
+                "crossing": 60,
+                "curve": 61,
+                "dribbling": 69,
+                "fk_accuracy": 27,
+                "finishing": 35,
+                "heading_accuracy": 71,
+                "long_pass": 69,
+                "long_shots": 38,
+                "penalties": 34,
+                "short_pass": 72,
+                "shot_power": 55,
+                "slide_tackle": 73,
+                "stand_tackle": 79,
+                "volleys": 30
             }
         ],
         "financial_history": [
@@ -786,6 +979,15 @@
                 "in_game_date": "2026-07-01T00:00:00",
                 "wage": 32000,
                 "market_value": 4300000,
+                "contract_expiry": "2029-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:27:06.549420",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 32000,
+                "market_value": 6000000,
                 "contract_expiry": "2029-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -1046,7 +1248,7 @@
         "id": 14,
         "name": "Harry Clarke",
         "nationality": "England",
-        "age": 25,
+        "age": 26,
         "height": "5'11\"",
         "weight": 176,
         "positions": [
@@ -1122,6 +1324,41 @@
                 "slide_tackle": 69,
                 "stand_tackle": 67,
                 "volleys": 57
+            },
+            {
+                "datetime": "2026-11-28T22:08:08.765044",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "RB",
+                "position_type": "Outfield",
+                "acceleration": 79,
+                "sprint_speed": 83,
+                "agility": 68,
+                "balance": 72,
+                "jumping": 83,
+                "stamina": 80,
+                "strength": 79,
+                "aggression": 79,
+                "att_position": 58,
+                "composure": 65,
+                "interceptions": 71,
+                "reactions": 76,
+                "vision": 67,
+                "defensive_awareness": 68,
+                "ball_control": 73,
+                "crossing": 71,
+                "curve": 57,
+                "dribbling": 73,
+                "fk_accuracy": 41,
+                "finishing": 54,
+                "heading_accuracy": 68,
+                "long_pass": 58,
+                "long_shots": 58,
+                "penalties": 48,
+                "short_pass": 71,
+                "shot_power": 70,
+                "slide_tackle": 69,
+                "stand_tackle": 67,
+                "volleys": 57
             }
         ],
         "financial_history": [
@@ -1139,6 +1376,15 @@
                 "in_game_date": "2026-08-04T00:00:00",
                 "wage": 25000,
                 "market_value": 2500000,
+                "contract_expiry": "2030-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:27:32.648695",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 25000,
+                "market_value": 3600000,
                 "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -1271,6 +1517,41 @@
                 "slide_tackle": 62,
                 "stand_tackle": 60,
                 "volleys": 39
+            },
+            {
+                "datetime": "2026-11-28T22:09:01.950391",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "CDM",
+                "position_type": "Outfield",
+                "acceleration": 64,
+                "sprint_speed": 67,
+                "agility": 68,
+                "balance": 69,
+                "jumping": 68,
+                "stamina": 70,
+                "strength": 70,
+                "aggression": 61,
+                "att_position": 44,
+                "composure": 58,
+                "interceptions": 63,
+                "reactions": 67,
+                "vision": 63,
+                "defensive_awareness": 67,
+                "ball_control": 68,
+                "crossing": 51,
+                "curve": 48,
+                "dribbling": 62,
+                "fk_accuracy": 41,
+                "finishing": 45,
+                "heading_accuracy": 57,
+                "long_pass": 64,
+                "long_shots": 49,
+                "penalties": 48,
+                "short_pass": 68,
+                "shot_power": 50,
+                "slide_tackle": 64,
+                "stand_tackle": 61,
+                "volleys": 41
             }
         ],
         "financial_history": [
@@ -1288,6 +1569,15 @@
                 "in_game_date": "2026-08-03T00:00:00",
                 "wage": 7000,
                 "market_value": 875000,
+                "contract_expiry": "2029-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:38:24.259531",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 7000,
+                "market_value": 1600000,
                 "contract_expiry": "2029-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -1312,6 +1602,20 @@
                 },
                 "automatic": false,
                 "datetime": null
+            },
+            {
+                "kind": "loan_return",
+                "in_game_date": "2027-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": true,
+                "datetime": "2026-11-28T21:42:59.776775"
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2027-07-23T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-11-28T23:57:19.948268"
             }
         ]
     },
@@ -1549,6 +1853,41 @@
                 "slide_tackle": 33,
                 "stand_tackle": 35,
                 "volleys": 63
+            },
+            {
+                "datetime": "2026-11-28T22:12:03.296059",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "LM",
+                "position_type": "Outfield",
+                "acceleration": 80,
+                "sprint_speed": 78,
+                "agility": 84,
+                "balance": 78,
+                "jumping": 62,
+                "stamina": 77,
+                "strength": 54,
+                "aggression": 53,
+                "att_position": 76,
+                "composure": 75,
+                "interceptions": 39,
+                "reactions": 75,
+                "vision": 70,
+                "defensive_awareness": 46,
+                "ball_control": 74,
+                "crossing": 71,
+                "curve": 65,
+                "dribbling": 77,
+                "fk_accuracy": 63,
+                "finishing": 77,
+                "heading_accuracy": 53,
+                "long_pass": 61,
+                "long_shots": 72,
+                "penalties": 80,
+                "short_pass": 69,
+                "shot_power": 70,
+                "slide_tackle": 33,
+                "stand_tackle": 35,
+                "volleys": 63
             }
         ],
         "financial_history": [
@@ -1557,6 +1896,15 @@
                 "in_game_date": "2026-07-01T00:00:00",
                 "wage": 33500,
                 "market_value": 4300000,
+                "contract_expiry": "2029-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:41:56.877112",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 33500,
+                "market_value": 5500000,
                 "contract_expiry": "2029-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -1571,6 +1919,13 @@
                 "loan_terms": null,
                 "automatic": false,
                 "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2027-07-12T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-11-28T23:38:23.160487"
             }
         ]
     },
@@ -1578,7 +1933,7 @@
         "id": 19,
         "name": "Jaden Philogene",
         "nationality": "England",
-        "age": 24,
+        "age": 25,
         "height": "5'10\"",
         "weight": 147,
         "positions": [
@@ -1654,6 +2009,41 @@
                 "slide_tackle": 37,
                 "stand_tackle": 45,
                 "volleys": 63
+            },
+            {
+                "datetime": "2026-11-28T22:12:25.443738",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "LM",
+                "position_type": "Outfield",
+                "acceleration": 84,
+                "sprint_speed": 84,
+                "agility": 84,
+                "balance": 75,
+                "jumping": 66,
+                "stamina": 74,
+                "strength": 66,
+                "aggression": 49,
+                "att_position": 80,
+                "composure": 76,
+                "interceptions": 32,
+                "reactions": 78,
+                "vision": 72,
+                "defensive_awareness": 41,
+                "ball_control": 81,
+                "crossing": 73,
+                "curve": 76,
+                "dribbling": 82,
+                "fk_accuracy": 49,
+                "finishing": 81,
+                "heading_accuracy": 55,
+                "long_pass": 64,
+                "long_shots": 81,
+                "penalties": 59,
+                "short_pass": 73,
+                "shot_power": 73,
+                "slide_tackle": 37,
+                "stand_tackle": 45,
+                "volleys": 66
             }
         ],
         "financial_history": [
@@ -1662,6 +2052,15 @@
                 "in_game_date": "2026-07-01T00:00:00",
                 "wage": 38000,
                 "market_value": 12500000,
+                "contract_expiry": "2029-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:42:32.907207",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 38000,
+                "market_value": 19000000,
                 "contract_expiry": "2029-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -1990,6 +2389,41 @@
                 "slide_tackle": 51,
                 "stand_tackle": 56,
                 "volleys": 66
+            },
+            {
+                "datetime": "2026-11-28T22:12:48.380122",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "CAM",
+                "position_type": "Outfield",
+                "acceleration": 78,
+                "sprint_speed": 78,
+                "agility": 81,
+                "balance": 79,
+                "jumping": 69,
+                "stamina": 74,
+                "strength": 63,
+                "aggression": 63,
+                "att_position": 70,
+                "composure": 73,
+                "interceptions": 56,
+                "reactions": 70,
+                "vision": 74,
+                "defensive_awareness": 52,
+                "ball_control": 72,
+                "crossing": 67,
+                "curve": 67,
+                "dribbling": 76,
+                "fk_accuracy": 65,
+                "finishing": 71,
+                "heading_accuracy": 52,
+                "long_pass": 68,
+                "long_shots": 72,
+                "penalties": 66,
+                "short_pass": 75,
+                "shot_power": 73,
+                "slide_tackle": 51,
+                "stand_tackle": 56,
+                "volleys": 66
             }
         ],
         "financial_history": [
@@ -1998,6 +2432,15 @@
                 "in_game_date": "2026-07-01T00:00:00",
                 "wage": 28500,
                 "market_value": 2500000,
+                "contract_expiry": "2029-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:43:14.902250",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 28500,
+                "market_value": 2900000,
                 "contract_expiry": "2029-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -2249,12 +2692,56 @@
                 "slide_tackle": 28,
                 "stand_tackle": 24,
                 "volleys": 61
+            },
+            {
+                "datetime": "2026-11-28T22:13:46.912848",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "RM",
+                "position_type": "Outfield",
+                "acceleration": 86,
+                "sprint_speed": 84,
+                "agility": 78,
+                "balance": 75,
+                "jumping": 61,
+                "stamina": 73,
+                "strength": 63,
+                "aggression": 58,
+                "att_position": 70,
+                "composure": 65,
+                "interceptions": 22,
+                "reactions": 68,
+                "vision": 64,
+                "defensive_awareness": 25,
+                "ball_control": 76,
+                "crossing": 63,
+                "curve": 48,
+                "dribbling": 75,
+                "fk_accuracy": 41,
+                "finishing": 70,
+                "heading_accuracy": 37,
+                "long_pass": 59,
+                "long_shots": 67,
+                "penalties": 49,
+                "short_pass": 64,
+                "shot_power": 60,
+                "slide_tackle": 28,
+                "stand_tackle": 24,
+                "volleys": 63
             }
         ],
         "financial_history": [
             {
                 "datetime": "2026-09-22T09:49:47.221989",
                 "in_game_date": "2026-07-01T00:00:00",
+                "wage": 15500,
+                "market_value": 2700000,
+                "contract_expiry": "2030-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:44:24.190546",
+                "in_game_date": "2027-07-01T00:00:00",
                 "wage": 15500,
                 "market_value": 2700000,
                 "contract_expiry": "2030-06-30T00:00:00",
@@ -2279,6 +2766,13 @@
                 "loan_terms": null,
                 "automatic": false,
                 "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2027-07-08T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-11-28T23:14:56.419549"
             }
         ]
     },
@@ -2363,7 +2857,7 @@
         "id": 28,
         "name": "George Hirst",
         "nationality": "Scotland",
-        "age": 27,
+        "age": 28,
         "height": "6'3\"",
         "weight": 178,
         "positions": [
@@ -2439,6 +2933,41 @@
                 "slide_tackle": 32,
                 "stand_tackle": 38,
                 "volleys": 67
+            },
+            {
+                "datetime": "2026-11-28T22:14:49.681924",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "ST",
+                "position_type": "Outfield",
+                "acceleration": 71,
+                "sprint_speed": 74,
+                "agility": 57,
+                "balance": 61,
+                "jumping": 86,
+                "stamina": 67,
+                "strength": 81,
+                "aggression": 67,
+                "att_position": 77,
+                "composure": 71,
+                "interceptions": 44,
+                "reactions": 68,
+                "vision": 62,
+                "defensive_awareness": 40,
+                "ball_control": 72,
+                "crossing": 42,
+                "curve": 56,
+                "dribbling": 64,
+                "fk_accuracy": 44,
+                "finishing": 73,
+                "heading_accuracy": 74,
+                "long_pass": 46,
+                "long_shots": 66,
+                "penalties": 66,
+                "short_pass": 67,
+                "shot_power": 74,
+                "slide_tackle": 32,
+                "stand_tackle": 38,
+                "volleys": 67
             }
         ],
         "financial_history": [
@@ -2447,6 +2976,15 @@
                 "in_game_date": "2026-07-01T00:00:00",
                 "wage": 38000,
                 "market_value": 2200000,
+                "contract_expiry": "2029-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:45:52.486225",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 38000,
+                "market_value": 2100000,
                 "contract_expiry": "2029-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -2461,6 +2999,13 @@
                 "loan_terms": null,
                 "automatic": false,
                 "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2027-07-20T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-11-28T23:56:37.512734"
             }
         ]
     },
@@ -2621,6 +3166,41 @@
                 "slide_tackle": 23,
                 "stand_tackle": 27,
                 "volleys": 68
+            },
+            {
+                "datetime": "2026-11-28T22:14:26.447443",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "ST",
+                "position_type": "Outfield",
+                "acceleration": 65,
+                "sprint_speed": 75,
+                "agility": 55,
+                "balance": 63,
+                "jumping": 86,
+                "stamina": 54,
+                "strength": 89,
+                "aggression": 77,
+                "att_position": 77,
+                "composure": 64,
+                "interceptions": 33,
+                "reactions": 75,
+                "vision": 53,
+                "defensive_awareness": 25,
+                "ball_control": 71,
+                "crossing": 57,
+                "curve": 55,
+                "dribbling": 72,
+                "fk_accuracy": 44,
+                "finishing": 73,
+                "heading_accuracy": 76,
+                "long_pass": 56,
+                "long_shots": 66,
+                "penalties": 70,
+                "short_pass": 70,
+                "shot_power": 83,
+                "slide_tackle": 23,
+                "stand_tackle": 27,
+                "volleys": 68
             }
         ],
         "financial_history": [
@@ -2629,6 +3209,15 @@
                 "in_game_date": "2026-07-17T00:00:00",
                 "wage": 45000,
                 "market_value": 3700000,
+                "contract_expiry": "2030-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:45:20.666028",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 45000,
+                "market_value": 4800000,
                 "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -2650,7 +3239,7 @@
         "id": 31,
         "name": "Tsuyoshi Watanabe",
         "nationality": "Japan",
-        "age": 29,
+        "age": 30,
         "height": "6'0\"",
         "weight": 167,
         "positions": [
@@ -2726,6 +3315,41 @@
                 "slide_tackle": 75,
                 "stand_tackle": 79,
                 "volleys": 22
+            },
+            {
+                "datetime": "2026-11-28T21:54:13.943516",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "CB",
+                "position_type": "Outfield",
+                "acceleration": 76,
+                "sprint_speed": 77,
+                "agility": 64,
+                "balance": 48,
+                "jumping": 90,
+                "stamina": 74,
+                "strength": 82,
+                "aggression": 74,
+                "att_position": 33,
+                "composure": 70,
+                "interceptions": 78,
+                "reactions": 76,
+                "vision": 47,
+                "defensive_awareness": 80,
+                "ball_control": 69,
+                "crossing": 25,
+                "curve": 45,
+                "dribbling": 58,
+                "fk_accuracy": 38,
+                "finishing": 33,
+                "heading_accuracy": 76,
+                "long_pass": 71,
+                "long_shots": 46,
+                "penalties": 40,
+                "short_pass": 72,
+                "shot_power": 52,
+                "slide_tackle": 75,
+                "stand_tackle": 79,
+                "volleys": 22
             }
         ],
         "financial_history": [
@@ -2734,6 +3358,15 @@
                 "in_game_date": "2026-07-18T00:00:00",
                 "wage": 43500,
                 "market_value": 7500000,
+                "contract_expiry": "2030-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:26:43.357119",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 43500,
+                "market_value": 10000000,
                 "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -2755,7 +3388,7 @@
         "id": 32,
         "name": "Nicolas Seiwald",
         "nationality": "Austria",
-        "age": 25,
+        "age": 26,
         "height": "5'11\"",
         "weight": 176,
         "positions": [
@@ -2831,6 +3464,41 @@
                 "slide_tackle": 81,
                 "stand_tackle": 89,
                 "volleys": 59
+            },
+            {
+                "datetime": "2026-11-28T22:10:33.253419",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "CDM",
+                "position_type": "Outfield",
+                "acceleration": 74,
+                "sprint_speed": 72,
+                "agility": 77,
+                "balance": 84,
+                "jumping": 77,
+                "stamina": 87,
+                "strength": 81,
+                "aggression": 89,
+                "att_position": 70,
+                "composure": 71,
+                "interceptions": 91,
+                "reactions": 78,
+                "vision": 77,
+                "defensive_awareness": 83,
+                "ball_control": 77,
+                "crossing": 74,
+                "curve": 74,
+                "dribbling": 73,
+                "fk_accuracy": 60,
+                "finishing": 59,
+                "heading_accuracy": 72,
+                "long_pass": 80,
+                "long_shots": 68,
+                "penalties": 58,
+                "short_pass": 78,
+                "shot_power": 72,
+                "slide_tackle": 83,
+                "stand_tackle": 91,
+                "volleys": 59
             }
         ],
         "financial_history": [
@@ -2839,6 +3507,15 @@
                 "in_game_date": "2026-07-27T00:00:00",
                 "wage": 62000,
                 "market_value": 33000000,
+                "contract_expiry": "2030-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 10
+            },
+            {
+                "datetime": "2026-11-28T22:40:26.701347",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 62000,
+                "market_value": 40000000,
                 "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 10
@@ -2853,6 +3530,13 @@
                 "loan_terms": null,
                 "automatic": false,
                 "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2027-08-31T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-12-03T10:43:49.220922"
             }
         ]
     },
@@ -2936,6 +3620,41 @@
                 "slide_tackle": 76,
                 "stand_tackle": 82,
                 "volleys": 32
+            },
+            {
+                "datetime": "2026-11-28T21:53:10.986009",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "CB",
+                "position_type": "Outfield",
+                "acceleration": 78,
+                "sprint_speed": 79,
+                "agility": 64,
+                "balance": 68,
+                "jumping": 87,
+                "stamina": 71,
+                "strength": 85,
+                "aggression": 84,
+                "att_position": 29,
+                "composure": 70,
+                "interceptions": 77,
+                "reactions": 86,
+                "vision": 68,
+                "defensive_awareness": 87,
+                "ball_control": 71,
+                "crossing": 30,
+                "curve": 44,
+                "dribbling": 69,
+                "fk_accuracy": 35,
+                "finishing": 29,
+                "heading_accuracy": 81,
+                "long_pass": 75,
+                "long_shots": 35,
+                "penalties": 47,
+                "short_pass": 78,
+                "shot_power": 57,
+                "slide_tackle": 76,
+                "stand_tackle": 85,
+                "volleys": 32
             }
         ],
         "financial_history": [
@@ -2947,17 +3666,53 @@
                 "contract_expiry": "2028-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:24:48.129091",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 59000,
+                "market_value": 34500000,
+                "contract_expiry": "2028-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-12-03T11:48:55.118908",
+                "in_game_date": "2027-08-31T00:00:00",
+                "wage": 60000,
+                "market_value": 34500000,
+                "contract_expiry": "2033-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 8
             }
         ],
-        "injury_history": [],
+        "injury_history": [
+            {
+                "datetime": "2026-12-02T12:42:35.501151",
+                "in_game_date": "2026-08-14T00:00:00",
+                "injury_detail": "Broken Elbow",
+                "time_out": 2,
+                "time_out_unit": "Months"
+            }
+        ],
         "suspension_history": [],
         "movement_history": [
             {
-                "kind": "signed",
-                "in_game_date": "2026-07-18T00:00:00",
-                "loan_terms": null,
+                "kind": "loaned_in",
+                "in_game_date": "2026-08-31T00:00:00",
+                "loan_terms": {
+                    "length_seasons": 2.0,
+                    "wage_percentage": 50
+                },
                 "automatic": false,
                 "datetime": null
+            },
+            {
+                "kind": "loan_bought",
+                "in_game_date": "2027-08-31T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-12-03T11:37:16.754230"
             }
         ]
     },
@@ -3041,6 +3796,41 @@
                 "slide_tackle": 29,
                 "stand_tackle": 34,
                 "volleys": 73
+            },
+            {
+                "datetime": "2026-11-28T22:14:07.203121",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "RM",
+                "position_type": "Outfield",
+                "acceleration": 89,
+                "sprint_speed": 84,
+                "agility": 91,
+                "balance": 88,
+                "jumping": 75,
+                "stamina": 64,
+                "strength": 61,
+                "aggression": 55,
+                "att_position": 77,
+                "composure": 73,
+                "interceptions": 28,
+                "reactions": 77,
+                "vision": 75,
+                "defensive_awareness": 45,
+                "ball_control": 81,
+                "crossing": 74,
+                "curve": 76,
+                "dribbling": 84,
+                "fk_accuracy": 72,
+                "finishing": 77,
+                "heading_accuracy": 59,
+                "long_pass": 65,
+                "long_shots": 75,
+                "penalties": 71,
+                "short_pass": 74,
+                "shot_power": 72,
+                "slide_tackle": 29,
+                "stand_tackle": 34,
+                "volleys": 74
             }
         ],
         "financial_history": [
@@ -3052,9 +3842,26 @@
                 "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:44:41.749156",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 55000,
+                "market_value": 16000000,
+                "contract_expiry": "2030-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
             }
         ],
-        "injury_history": [],
+        "injury_history": [
+            {
+                "datetime": "2026-11-29T00:26:23.030997",
+                "in_game_date": "2027-07-24T00:00:00",
+                "injury_detail": "Broken Toe",
+                "time_out": 3,
+                "time_out_unit": "Months"
+            }
+        ],
         "suspension_history": [],
         "movement_history": [
             {
@@ -3146,6 +3953,41 @@
                 "slide_tackle": 74,
                 "stand_tackle": 75,
                 "volleys": 34
+            },
+            {
+                "datetime": "2026-11-28T22:08:33.795615",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "RB",
+                "position_type": "Outfield",
+                "acceleration": 88,
+                "sprint_speed": 84,
+                "agility": 79,
+                "balance": 71,
+                "jumping": 80,
+                "stamina": 74,
+                "strength": 70,
+                "aggression": 82,
+                "att_position": 68,
+                "composure": 69,
+                "interceptions": 80,
+                "reactions": 82,
+                "vision": 72,
+                "defensive_awareness": 75,
+                "ball_control": 79,
+                "crossing": 81,
+                "curve": 58,
+                "dribbling": 77,
+                "fk_accuracy": 37,
+                "finishing": 28,
+                "heading_accuracy": 73,
+                "long_pass": 66,
+                "long_shots": 36,
+                "penalties": 46,
+                "short_pass": 79,
+                "shot_power": 52,
+                "slide_tackle": 74,
+                "stand_tackle": 75,
+                "volleys": 34
             }
         ],
         "financial_history": [
@@ -3154,6 +3996,15 @@
                 "in_game_date": "2026-08-04T00:00:00",
                 "wage": 40000,
                 "market_value": 12500000,
+                "contract_expiry": "2030-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:27:54.987101",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 40000,
+                "market_value": 25000000,
                 "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -3168,6 +4019,13 @@
                 "loan_terms": null,
                 "automatic": false,
                 "datetime": null
+            },
+            {
+                "kind": "sold",
+                "in_game_date": "2027-07-07T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-11-28T23:12:58.923416"
             }
         ]
     },
@@ -3175,7 +4033,7 @@
         "id": 37,
         "name": "Callum Mcgregor",
         "nationality": "Scotland",
-        "age": 33,
+        "age": 34,
         "height": "5'10\"",
         "weight": 163,
         "positions": [
@@ -3251,6 +4109,41 @@
                 "slide_tackle": 69,
                 "stand_tackle": 72,
                 "volleys": 73
+            },
+            {
+                "datetime": "2026-11-28T22:09:42.201376",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "CDM",
+                "position_type": "Outfield",
+                "acceleration": 76,
+                "sprint_speed": 73,
+                "agility": 81,
+                "balance": 83,
+                "jumping": 66,
+                "stamina": 91,
+                "strength": 63,
+                "aggression": 77,
+                "att_position": 75,
+                "composure": 80,
+                "interceptions": 70,
+                "reactions": 79,
+                "vision": 78,
+                "defensive_awareness": 72,
+                "ball_control": 81,
+                "crossing": 64,
+                "curve": 72,
+                "dribbling": 73,
+                "fk_accuracy": 57,
+                "finishing": 71,
+                "heading_accuracy": 51,
+                "long_pass": 76,
+                "long_shots": 76,
+                "penalties": 63,
+                "short_pass": 82,
+                "shot_power": 77,
+                "slide_tackle": 67,
+                "stand_tackle": 71,
+                "volleys": 72
             }
         ],
         "financial_history": [
@@ -3262,6 +4155,15 @@
                 "contract_expiry": "2029-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:39:14.445810",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 45000,
+                "market_value": 4400000,
+                "contract_expiry": "2029-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 10
             }
         ],
         "injury_history": [
@@ -3296,7 +4198,7 @@
         "id": 38,
         "name": "Emanuel Emegha",
         "nationality": "Netherlands",
-        "age": 23,
+        "age": 24,
         "height": "6'5\"",
         "weight": 180,
         "positions": [
@@ -3372,6 +4274,41 @@
                 "slide_tackle": 25,
                 "stand_tackle": 24,
                 "volleys": 75
+            },
+            {
+                "datetime": "2026-11-28T22:15:21.300519",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "ST",
+                "position_type": "Outfield",
+                "acceleration": 81,
+                "sprint_speed": 95,
+                "agility": 70,
+                "balance": 55,
+                "jumping": 93,
+                "stamina": 86,
+                "strength": 87,
+                "aggression": 65,
+                "att_position": 87,
+                "composure": 80,
+                "interceptions": 36,
+                "reactions": 79,
+                "vision": 66,
+                "defensive_awareness": 26,
+                "ball_control": 84,
+                "crossing": 50,
+                "curve": 64,
+                "dribbling": 70,
+                "fk_accuracy": 54,
+                "finishing": 83,
+                "heading_accuracy": 84,
+                "long_pass": 55,
+                "long_shots": 74,
+                "penalties": 72,
+                "short_pass": 80,
+                "shot_power": 86,
+                "slide_tackle": 25,
+                "stand_tackle": 24,
+                "volleys": 75
             }
         ],
         "financial_history": [
@@ -3380,6 +4317,15 @@
                 "in_game_date": "2026-08-31T00:00:00",
                 "wage": 60000,
                 "market_value": 29000000,
+                "contract_expiry": "2031-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 10
+            },
+            {
+                "datetime": "2026-11-28T22:46:13.412991",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 60000,
+                "market_value": 43000000,
                 "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 10
@@ -3477,6 +4423,41 @@
                 "slide_tackle": 41,
                 "stand_tackle": 46,
                 "volleys": 67
+            },
+            {
+                "datetime": "2026-11-28T22:13:23.592125",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "CAM",
+                "position_type": "Outfield",
+                "acceleration": 88,
+                "sprint_speed": 88,
+                "agility": 92,
+                "balance": 93,
+                "jumping": 59,
+                "stamina": 59,
+                "strength": 46,
+                "aggression": 54,
+                "att_position": 73,
+                "composure": 78,
+                "interceptions": 39,
+                "reactions": 72,
+                "vision": 77,
+                "defensive_awareness": 34,
+                "ball_control": 80,
+                "crossing": 74,
+                "curve": 82,
+                "dribbling": 84,
+                "fk_accuracy": 73,
+                "finishing": 71,
+                "heading_accuracy": 42,
+                "long_pass": 79,
+                "long_shots": 81,
+                "penalties": 54,
+                "short_pass": 82,
+                "shot_power": 76,
+                "slide_tackle": 41,
+                "stand_tackle": 46,
+                "volleys": 67
             }
         ],
         "financial_history": [
@@ -3488,6 +4469,24 @@
                 "contract_expiry": "2027-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:43:38.966023",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 56000,
+                "market_value": 40500000,
+                "contract_expiry": "2027-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:54:17.247169",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 70000,
+                "market_value": 40500000,
+                "contract_expiry": "2033-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 7
             }
         ],
         "injury_history": [],
@@ -3502,6 +4501,13 @@
                 },
                 "automatic": false,
                 "datetime": null
+            },
+            {
+                "kind": "loan_bought",
+                "in_game_date": "2027-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-11-28T22:53:16.754230"
             }
         ]
     },
@@ -3585,6 +4591,41 @@
                 "slide_tackle": 59,
                 "stand_tackle": 68,
                 "volleys": 38
+            },
+            {
+                "datetime": "2026-11-28T22:11:18.274061",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "CDM",
+                "position_type": "Outfield",
+                "acceleration": 64,
+                "sprint_speed": 66,
+                "agility": 64,
+                "balance": 74,
+                "jumping": 62,
+                "stamina": 81,
+                "strength": 72,
+                "aggression": 70,
+                "att_position": 50,
+                "composure": 55,
+                "interceptions": 66,
+                "reactions": 70,
+                "vision": 55,
+                "defensive_awareness": 64,
+                "ball_control": 71,
+                "crossing": 49,
+                "curve": 46,
+                "dribbling": 51,
+                "fk_accuracy": 40,
+                "finishing": 45,
+                "heading_accuracy": 45,
+                "long_pass": 64,
+                "long_shots": 56,
+                "penalties": 43,
+                "short_pass": 78,
+                "shot_power": 56,
+                "slide_tackle": 61,
+                "stand_tackle": 68,
+                "volleys": 38
             }
         ],
         "financial_history": [
@@ -3593,6 +4634,15 @@
                 "in_game_date": "2026-10-05T00:00:00",
                 "wage": 11500,
                 "market_value": 2200000,
+                "contract_expiry": "2030-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:41:18.122583",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 11500,
+                "market_value": 3000000,
                 "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -3617,6 +4667,23 @@
                 },
                 "automatic": false,
                 "datetime": null
+            },
+            {
+                "kind": "loan_return",
+                "in_game_date": "2027-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": true,
+                "datetime": "2026-11-28T21:42:59.776887"
+            },
+            {
+                "kind": "loaned_out",
+                "in_game_date": "2027-08-27T00:00:00",
+                "loan_terms": {
+                    "length_seasons": 1.0,
+                    "wage_percentage": 60
+                },
+                "automatic": false,
+                "datetime": "2026-12-02T14:02:32.855848"
             }
         ]
     },
@@ -3665,6 +4732,41 @@
                 "slide_tackle": 80,
                 "stand_tackle": 77,
                 "volleys": 47
+            },
+            {
+                "datetime": "2026-11-28T22:10:53.122675",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "CDM",
+                "position_type": "Outfield",
+                "acceleration": 73,
+                "sprint_speed": 80,
+                "agility": 77,
+                "balance": 79,
+                "jumping": 80,
+                "stamina": 80,
+                "strength": 88,
+                "aggression": 83,
+                "att_position": 74,
+                "composure": 73,
+                "interceptions": 77,
+                "reactions": 79,
+                "vision": 76,
+                "defensive_awareness": 81,
+                "ball_control": 77,
+                "crossing": 52,
+                "curve": 49,
+                "dribbling": 75,
+                "fk_accuracy": 47,
+                "finishing": 51,
+                "heading_accuracy": 62,
+                "long_pass": 75,
+                "long_shots": 77,
+                "penalties": 52,
+                "short_pass": 78,
+                "shot_power": 72,
+                "slide_tackle": 80,
+                "stand_tackle": 77,
+                "volleys": 47
             }
         ],
         "financial_history": [
@@ -3673,6 +4775,15 @@
                 "in_game_date": "2027-01-31T00:00:00",
                 "wage": 59000,
                 "market_value": 17000000,
+                "contract_expiry": "2027-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:40:58.308140",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 59000,
+                "market_value": 16000000,
                 "contract_expiry": "2027-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
@@ -3690,6 +4801,13 @@
                 },
                 "automatic": false,
                 "datetime": null
+            },
+            {
+                "kind": "loan_in_ended",
+                "in_game_date": "2027-07-02T00:00:00",
+                "loan_terms": null,
+                "automatic": true,
+                "datetime": "2026-11-28T23:12:58.923097"
             }
         ]
     },
@@ -3738,12 +4856,56 @@
                 "slide_tackle": 79,
                 "stand_tackle": 80,
                 "volleys": 63
+            },
+            {
+                "datetime": "2026-11-28T22:10:08.763978",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "CDM",
+                "position_type": "Outfield",
+                "acceleration": 63,
+                "sprint_speed": 54,
+                "agility": 55,
+                "balance": 59,
+                "jumping": 75,
+                "stamina": 69,
+                "strength": 87,
+                "aggression": 81,
+                "att_position": 71,
+                "composure": 77,
+                "interceptions": 78,
+                "reactions": 77,
+                "vision": 81,
+                "defensive_awareness": 77,
+                "ball_control": 77,
+                "crossing": 66,
+                "curve": 68,
+                "dribbling": 74,
+                "fk_accuracy": 63,
+                "finishing": 62,
+                "heading_accuracy": 72,
+                "long_pass": 78,
+                "long_shots": 66,
+                "penalties": 64,
+                "short_pass": 77,
+                "shot_power": 83,
+                "slide_tackle": 79,
+                "stand_tackle": 80,
+                "volleys": 63
             }
         ],
         "financial_history": [
             {
                 "datetime": "2026-10-31T16:08:10.059711",
                 "in_game_date": "2027-01-31T00:00:00",
+                "wage": 55000,
+                "market_value": 13000000,
+                "contract_expiry": "2030-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-11-28T22:39:50.033284",
+                "in_game_date": "2027-07-01T00:00:00",
                 "wage": 55000,
                 "market_value": 13000000,
                 "contract_expiry": "2030-06-30T00:00:00",
@@ -3760,6 +4922,552 @@
                 "loan_terms": null,
                 "automatic": false,
                 "datetime": null
+            }
+        ]
+    },
+    {
+        "id": 43,
+        "name": "Richard Rios",
+        "nationality": "Colombia",
+        "age": 27,
+        "height": "6'2\"",
+        "weight": 169,
+        "positions": [
+            "CDM"
+        ],
+        "attribute_history": [
+            {
+                "datetime": "2026-11-28T23:05:20.039627",
+                "in_game_date": "2027-07-01T00:00:00",
+                "position": "CDM",
+                "position_type": "Outfield",
+                "acceleration": 83,
+                "sprint_speed": 80,
+                "agility": 84,
+                "balance": 83,
+                "jumping": 87,
+                "stamina": 88,
+                "strength": 82,
+                "aggression": 86,
+                "att_position": 74,
+                "composure": 89,
+                "interceptions": 72,
+                "reactions": 82,
+                "vision": 78,
+                "defensive_awareness": 74,
+                "ball_control": 81,
+                "crossing": 75,
+                "curve": 76,
+                "dribbling": 83,
+                "fk_accuracy": 73,
+                "finishing": 79,
+                "heading_accuracy": 72,
+                "long_pass": 80,
+                "long_shots": 74,
+                "penalties": 55,
+                "short_pass": 81,
+                "shot_power": 79,
+                "slide_tackle": 73,
+                "stand_tackle": 84,
+                "volleys": 72
+            }
+        ],
+        "financial_history": [
+            {
+                "datetime": "2026-11-28T23:05:53.236804",
+                "in_game_date": "2027-07-01T00:00:00",
+                "wage": 45000,
+                "market_value": 23000000,
+                "contract_expiry": "2032-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            }
+        ],
+        "injury_history": [],
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2027-07-01T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-11-28T23:05:20.039649"
+            }
+        ]
+    },
+    {
+        "id": 44,
+        "name": "Ivan Fresneda",
+        "nationality": "Spain",
+        "age": 22,
+        "height": "5'11\"",
+        "weight": 174,
+        "positions": [
+            "RB"
+        ],
+        "attribute_history": [
+            {
+                "datetime": "2026-11-28T23:28:48.923327",
+                "in_game_date": "2027-07-08T00:00:00",
+                "position": "RB",
+                "position_type": "Outfield",
+                "acceleration": 83,
+                "sprint_speed": 87,
+                "agility": 73,
+                "balance": 79,
+                "jumping": 80,
+                "stamina": 84,
+                "strength": 69,
+                "aggression": 63,
+                "att_position": 58,
+                "composure": 61,
+                "interceptions": 74,
+                "reactions": 72,
+                "vision": 58,
+                "defensive_awareness": 77,
+                "ball_control": 80,
+                "crossing": 70,
+                "curve": 53,
+                "dribbling": 77,
+                "fk_accuracy": 30,
+                "finishing": 61,
+                "heading_accuracy": 68,
+                "long_pass": 57,
+                "long_shots": 51,
+                "penalties": 44,
+                "short_pass": 73,
+                "shot_power": 48,
+                "slide_tackle": 77,
+                "stand_tackle": 83,
+                "volleys": 54
+            }
+        ],
+        "financial_history": [
+            {
+                "datetime": "2026-11-28T23:29:20.497242",
+                "in_game_date": "2027-07-08T00:00:00",
+                "wage": 45000,
+                "market_value": 18500000,
+                "contract_expiry": "2032-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            }
+        ],
+        "injury_history": [],
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2027-07-08T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-11-28T23:28:48.923359"
+            }
+        ]
+    },
+    {
+        "id": 45,
+        "name": "Nestory Irankunda",
+        "nationality": "Australia",
+        "age": 21,
+        "height": "5'9\"",
+        "weight": 163,
+        "positions": [
+            "LM"
+        ],
+        "attribute_history": [
+            {
+                "datetime": "2026-11-28T23:36:42.634546",
+                "in_game_date": "2027-07-11T00:00:00",
+                "position": "LM",
+                "position_type": "Outfield",
+                "acceleration": 90,
+                "sprint_speed": 93,
+                "agility": 93,
+                "balance": 93,
+                "jumping": 86,
+                "stamina": 69,
+                "strength": 81,
+                "aggression": 82,
+                "att_position": 67,
+                "composure": 72,
+                "interceptions": 45,
+                "reactions": 70,
+                "vision": 68,
+                "defensive_awareness": 39,
+                "ball_control": 76,
+                "crossing": 74,
+                "curve": 73,
+                "dribbling": 75,
+                "fk_accuracy": 79,
+                "finishing": 77,
+                "heading_accuracy": 63,
+                "long_pass": 65,
+                "long_shots": 80,
+                "penalties": 67,
+                "short_pass": 70,
+                "shot_power": 88,
+                "slide_tackle": 56,
+                "stand_tackle": 54,
+                "volleys": 66
+            }
+        ],
+        "financial_history": [
+            {
+                "datetime": "2026-11-28T23:38:07.766985",
+                "in_game_date": "2027-07-11T00:00:00",
+                "wage": 36500,
+                "market_value": 10000000,
+                "contract_expiry": "2032-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 6
+            }
+        ],
+        "injury_history": [],
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2027-07-11T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-11-28T23:36:42.634571"
+            }
+        ]
+    },
+    {
+        "id": 46,
+        "name": "Arsene Kouassi",
+        "nationality": "Burkina faso",
+        "age": 22,
+        "height": "5'10\"",
+        "weight": 149,
+        "positions": [
+            "LB"
+        ],
+        "attribute_history": [
+            {
+                "datetime": "2026-11-28T23:49:59.978614",
+                "in_game_date": "2027-07-12T00:00:00",
+                "position": "LB",
+                "position_type": "Outfield",
+                "acceleration": 87,
+                "sprint_speed": 90,
+                "agility": 76,
+                "balance": 73,
+                "jumping": 73,
+                "stamina": 81,
+                "strength": 69,
+                "aggression": 79,
+                "att_position": 72,
+                "composure": 72,
+                "interceptions": 75,
+                "reactions": 68,
+                "vision": 59,
+                "defensive_awareness": 75,
+                "ball_control": 81,
+                "crossing": 79,
+                "curve": 72,
+                "dribbling": 74,
+                "fk_accuracy": 75,
+                "finishing": 54,
+                "heading_accuracy": 58,
+                "long_pass": 65,
+                "long_shots": 61,
+                "penalties": 43,
+                "short_pass": 73,
+                "shot_power": 68,
+                "slide_tackle": 74,
+                "stand_tackle": 75,
+                "volleys": 28
+            }
+        ],
+        "financial_history": [
+            {
+                "datetime": "2026-11-28T23:50:27.787112",
+                "in_game_date": "2027-07-12T00:00:00",
+                "wage": 45000,
+                "market_value": 18000000,
+                "contract_expiry": "2032-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 10
+            }
+        ],
+        "injury_history": [],
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2027-07-12T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-11-28T23:49:59.978639"
+            }
+        ]
+    },
+    {
+        "id": 47,
+        "name": "Carlos Forbs",
+        "nationality": "Portugal",
+        "age": 23,
+        "height": "5'7\"",
+        "weight": 127,
+        "positions": [
+            "RM"
+        ],
+        "attribute_history": [
+            {
+                "datetime": "2026-12-02T11:52:01.608738",
+                "in_game_date": "2027-08-08T00:00:00",
+                "position": "RM",
+                "position_type": "Outfield",
+                "acceleration": 90,
+                "sprint_speed": 90,
+                "agility": 85,
+                "balance": 85,
+                "jumping": 75,
+                "stamina": 73,
+                "strength": 62,
+                "aggression": 61,
+                "att_position": 72,
+                "composure": 71,
+                "interceptions": 55,
+                "reactions": 78,
+                "vision": 70,
+                "defensive_awareness": 35,
+                "ball_control": 75,
+                "crossing": 69,
+                "curve": 69,
+                "dribbling": 74,
+                "fk_accuracy": 56,
+                "finishing": 75,
+                "heading_accuracy": 55,
+                "long_pass": 58,
+                "long_shots": 71,
+                "penalties": 66,
+                "short_pass": 69,
+                "shot_power": 71,
+                "slide_tackle": 32,
+                "stand_tackle": 37,
+                "volleys": 64
+            }
+        ],
+        "financial_history": [
+            {
+                "datetime": "2026-12-02T11:52:24.633725",
+                "in_game_date": "2027-08-08T00:00:00",
+                "wage": 35000,
+                "market_value": 10500000,
+                "contract_expiry": "2032-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            }
+        ],
+        "injury_history": [],
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2027-08-08T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-12-02T11:52:01.608772"
+            }
+        ]
+    },
+    {
+        "id": 48,
+        "name": "Jasper Frost",
+        "nationality": "England",
+        "age": 18,
+        "height": "6'1\"",
+        "weight": 165,
+        "positions": [
+            "CB"
+        ],
+        "attribute_history": [
+            {
+                "datetime": "2026-12-02T12:44:26.554305",
+                "in_game_date": "2027-08-15T00:00:00",
+                "position": "CB",
+                "position_type": "Outfield",
+                "acceleration": 60,
+                "sprint_speed": 70,
+                "agility": 49,
+                "balance": 59,
+                "jumping": 71,
+                "stamina": 70,
+                "strength": 81,
+                "aggression": 70,
+                "att_position": 39,
+                "composure": 57,
+                "interceptions": 70,
+                "reactions": 68,
+                "vision": 37,
+                "defensive_awareness": 77,
+                "ball_control": 56,
+                "crossing": 40,
+                "curve": 33,
+                "dribbling": 42,
+                "fk_accuracy": 34,
+                "finishing": 31,
+                "heading_accuracy": 71,
+                "long_pass": 43,
+                "long_shots": 26,
+                "penalties": 32,
+                "short_pass": 50,
+                "shot_power": 42,
+                "slide_tackle": 69,
+                "stand_tackle": 69,
+                "volleys": 30
+            }
+        ],
+        "financial_history": [
+            {
+                "datetime": "2026-12-02T12:44:48.146854",
+                "in_game_date": "2027-08-15T00:00:00",
+                "wage": 18000,
+                "market_value": 2700000,
+                "contract_expiry": "2030-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            }
+        ],
+        "injury_history": [],
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2027-08-15T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-12-02T12:44:26.554361"
+            },
+            {
+                "kind": "loaned_out",
+                "in_game_date": "2027-08-31T00:00:00",
+                "loan_terms": {
+                    "length_seasons": 2.0,
+                    "wage_percentage": 50
+                },
+                "automatic": false,
+                "datetime": "2026-12-03T11:43:51.240778"
+            }
+        ]
+    },
+    {
+        "id": 49,
+        "name": "Amadou Onana",
+        "nationality": "Belgium",
+        "age": 26,
+        "height": "6'5\"",
+        "weight": 167,
+        "positions": [
+            "CDM"
+        ],
+        "attribute_history": [
+            {
+                "datetime": "2026-12-03T10:45:18.702823",
+                "in_game_date": "2027-08-31T00:00:00",
+                "position": "CDM",
+                "position_type": "Outfield",
+                "acceleration": 64,
+                "sprint_speed": 83,
+                "agility": 50,
+                "balance": 53,
+                "jumping": 88,
+                "stamina": 78,
+                "strength": 84,
+                "aggression": 86,
+                "att_position": 73,
+                "composure": 80,
+                "interceptions": 87,
+                "reactions": 83,
+                "vision": 80,
+                "defensive_awareness": 78,
+                "ball_control": 82,
+                "crossing": 59,
+                "curve": 73,
+                "dribbling": 80,
+                "fk_accuracy": 45,
+                "finishing": 64,
+                "heading_accuracy": 85,
+                "long_pass": 81,
+                "long_shots": 68,
+                "penalties": 42,
+                "short_pass": 82,
+                "shot_power": 79,
+                "slide_tackle": 87,
+                "stand_tackle": 86,
+                "volleys": 51
+            }
+        ],
+        "financial_history": [
+            {
+                "datetime": "2026-12-03T10:45:42.980409",
+                "in_game_date": "2027-08-31T00:00:00",
+                "wage": 80000,
+                "market_value": 38000000,
+                "contract_expiry": "2032-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 5
+            }
+        ],
+        "injury_history": [],
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2027-08-31T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-12-03T10:45:18.702847"
+            }
+        ]
+    },
+    {
+        "id": 50,
+        "name": "Tobias Lawal",
+        "nationality": "Austria",
+        "age": 27,
+        "height": "6'5\"",
+        "weight": 185,
+        "positions": [
+            "GK"
+        ],
+        "attribute_history": [
+            {
+                "datetime": "2026-12-03T11:25:40.995843",
+                "in_game_date": "2027-08-31T00:00:00",
+                "position": "GK",
+                "position_type": "GK",
+                "diving": 75,
+                "handling": 71,
+                "kicking": 73,
+                "reflexes": 73,
+                "positioning": 72
+            }
+        ],
+        "financial_history": [
+            {
+                "datetime": "2026-12-04T23:12:12.276265",
+                "in_game_date": "2027-09-01T00:00:00",
+                "wage": 25000,
+                "market_value": 2600000,
+                "contract_expiry": "2030-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
+            }
+        ],
+        "injury_history": [],
+        "suspension_history": [],
+        "movement_history": [
+            {
+                "kind": "signed",
+                "in_game_date": "2027-08-31T00:00:00",
+                "loan_terms": null,
+                "automatic": false,
+                "datetime": "2026-12-03T11:25:40.995867"
             }
         ]
     }

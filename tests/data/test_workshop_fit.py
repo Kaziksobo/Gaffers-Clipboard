@@ -344,9 +344,21 @@ def test_default_policy_blends_derived_positions_by_their_row_counts(
 def test_direct_fit_takes_over_as_rows_pass_the_thresholds(
     all_sources: list[fit.FitSource],
 ) -> None:
-    """A lowered threshold lets the wide-midfielder fit in fully and CAM in partly."""
-    policy = fit.DirectFitPolicy(min_rows=20, full_rows=60)
+    """A lowered threshold lets the wide-midfielder fit in fully and CAM in partly.
+
+    The thresholds come from the careers' own row counts, so adding matches does not
+    break the test: CAM sits between them and the wide midfielders (who have more
+    rows) are above the upper one.
+    """
     plain = fit.fit_positions(all_sources, derive_unknown=True)
+    probe = fit.fit_positions(
+        all_sources,
+        derive_unknown=True,
+        direct_fit_policy=fit.DirectFitPolicy(min_rows=1, full_rows=2),
+    )
+    cam_rows = probe.direct["CAM"]["rows"]
+    assert probe.direct["RM"]["rows"] > cam_rows > 1
+    policy = fit.DirectFitPolicy(min_rows=cam_rows // 2, full_rows=cam_rows + 1)
     blended = fit.fit_positions(
         all_sources, derive_unknown=True, direct_fit_policy=policy
     )
