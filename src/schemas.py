@@ -28,7 +28,7 @@ saving, and UI-driven service operations.
 import datetime as dt
 import logging
 from abc import ABC
-from typing import Annotated, Literal, cast
+from typing import Annotated, Any, Literal, cast
 
 from pydantic import (
     BaseModel,
@@ -40,7 +40,9 @@ from pydantic import (
 
 from src.utils import (
     capitalize_competition_name,
+    is_contract_expiry_date,
     loan_end_date,
+    loan_in_contract_expiry,
     parse_in_game_date_string,
 )
 
@@ -83,8 +85,6 @@ PLAYER_WEIGHT_MIN = 100
 PLAYER_WEIGHT_MAX = 400
 
 FINANCIAL_MIN_VALUE = 0
-FINANCIAL_CONTRACT_LENGTH_MIN = 0
-FINANCIAL_CONTRACT_LENGTH_MAX = 15
 FINANCIAL_SELL_ON_CLAUSE_MIN = 0
 FINANCIAL_SELL_ON_CLAUSE_MAX = 100
 
@@ -195,17 +195,20 @@ class FinancialSnapshot(BaseModel):
 
     Captures wage, market value, contract terms, and clauses used to track a
     player's financial history over a career.
+
+    The contract is stored as `contract_expiry`: the date it ends on, which is
+    always 30 June (31 December for a six-month summer loan in). `None` means no
+    contract was recorded. Years and months left is derived from it and the
+    snapshot's date (`contract_remaining_months` in `src.utils`). Files that
+    still hold the old truncated `contract_length` are refused:
+    `scripts/migrate_contract_expiry.py` converts them.
     """
 
     datetime: dt.datetime
     in_game_date: dt.datetime
     wage: int = Field(ge=FINANCIAL_MIN_VALUE)
     market_value: int = Field(ge=FINANCIAL_MIN_VALUE)
-    contract_length: int = Field(
-        default=0,
-        ge=FINANCIAL_CONTRACT_LENGTH_MIN,
-        le=FINANCIAL_CONTRACT_LENGTH_MAX,
-    )
+    contract_expiry: dt.datetime | None = None
     release_clause: int = Field(default=0, ge=FINANCIAL_MIN_VALUE)
     sell_on_clause: int = Field(
         default=0,
@@ -241,17 +244,46 @@ class FinancialSnapshot(BaseModel):
             raise ValueError("Required financial value cannot be empty.")
         return parsed
 
-    @field_validator(
-        "contract_length",
-        "release_clause",
-        "sell_on_clause",
-        mode="before",
-    )
+    @field_validator("release_clause", "sell_on_clause", mode="before")
     @classmethod
     def parse_optional_financial_numbers(cls, value: int | str | None) -> int:
         """Parse optional money/term fields, defaulting empty values to 0."""
         parsed = cls._parse_numeric_like(value)
         return 0 if parsed is None else parsed
+
+    @model_validator(mode="before")
+    @classmethod
+    def refuse_unmigrated_contract(cls, data: object) -> object:
+        """Refuse a snapshot that still stores the old `contract_length`.
+
+        Ignoring it would silently drop the recorded contract on the next save.
+        """
+        if isinstance(data, dict) and "contract_length" in data:
+            raise ValueError(
+                "This file stores contract_length, which is no longer read. Run "
+                "scripts/migrate_contract_expiry.py to convert it to contract_expiry."
+            )
+        return data
+
+    @field_validator("contract_expiry", mode="before")
+    @classmethod
+    def parse_contract_expiry(
+        cls, value: str | dt.datetime | None
+    ) -> dt.datetime | None:
+        """Parse the expiry and require it to be a contract end date."""
+        if value is None:
+            return None
+        if isinstance(value, str):
+            value = parse_in_game_date_string(value)
+        if not isinstance(value, dt.datetime):
+            raise ValueError(
+                f"contract_expiry must be a string or datetime, got {type(value)}"
+            )
+        if not is_contract_expiry_date(value):
+            raise ValueError(
+                f"contract_expiry must be 30 June or 31 December, got {value:%d/%m/%Y}"
+            )
+        return value
 
     @field_validator("in_game_date", mode="before")
     @classmethod
@@ -490,6 +522,39 @@ def _legacy_date_sold(value: object) -> dt.datetime:
     raise ValueError(f"date_sold must be a string or datetime, got {type(value)}")
 
 
+def _loan_in_expiry(loan: PlayerMovement | None) -> dt.datetime | None:
+    """Contract expiry of an open loan-in movement, or None for anything else."""
+    if (
+        loan is None
+        or loan.kind != "loaned_in"
+        or loan.loan_terms is None
+        or loan.in_game_date is None
+    ):
+        return None
+    return loan_in_contract_expiry(loan.in_game_date, loan.loan_terms.length_seasons)
+
+
+def _fold_legacy_status(data: dict[str, Any]) -> dict[str, Any]:
+    """Fold the pre-history `sold` / `date_sold` / `loaned` keys into a history."""
+    data = dict(data)
+    sold = data.pop("sold", False)
+    date_sold = data.pop("date_sold", None)
+    loaned = data.pop("loaned", False)
+    if data.get("movement_history"):
+        return data
+
+    history: list[dict[str, object]] = []
+    first_seen = _earliest_snapshot_date(data.get("attribute_history") or [])
+    if first_seen is not None:
+        history.append({"kind": "signed", "in_game_date": first_seen})
+    if sold:
+        history.append({"kind": "sold", "in_game_date": _legacy_date_sold(date_sold)})
+    elif loaned:
+        history.append({"kind": "loaned_out"})
+    data["movement_history"] = history
+    return data
+
+
 class Player(BaseModel):
     """Represent a player within a career save.
 
@@ -550,25 +615,7 @@ class Player(BaseModel):
         """
         if not isinstance(data, dict):
             return data
-        data = dict(data)
-        sold = data.pop("sold", False)
-        date_sold = data.pop("date_sold", None)
-        loaned = data.pop("loaned", False)
-        if data.get("movement_history"):
-            return data
-
-        history: list[dict[str, object]] = []
-        first_seen = _earliest_snapshot_date(data.get("attribute_history") or [])
-        if first_seen is not None:
-            history.append({"kind": "signed", "in_game_date": first_seen})
-        if sold:
-            history.append(
-                {"kind": "sold", "in_game_date": _legacy_date_sold(date_sold)}
-            )
-        elif loaned:
-            history.append({"kind": "loaned_out"})
-        data["movement_history"] = history
-        return data
+        return _fold_legacy_status(cast("dict[str, Any]", data))
 
     @property
     def sold(self) -> bool:
@@ -616,6 +663,15 @@ class Player(BaseModel):
             loan.loan_terms.length_seasons,
             loan_in=loan.kind == "loaned_in",
         )
+
+    @property
+    def loan_in_contract_expiry(self) -> dt.datetime | None:
+        """Contract expiry of the current loan-in, or None when not loaned in.
+
+        The loan is the player's contract, so it ends the day before they leave
+        the squad (30 June, or 31 December for a six-month loan).
+        """
+        return _loan_in_expiry(replay_movements(self.movement_history).open_loan)
 
     @property
     def club_status(

@@ -1,5 +1,6 @@
 """Shared utility helpers for screen coordinates and value normalization."""
 
+import calendar
 import contextlib
 import difflib
 import logging
@@ -7,7 +8,7 @@ import re
 import string
 import unicodedata
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TypeGuard
 
 import pyautogui
@@ -270,6 +271,62 @@ def loan_end_date(
     year, month_zero_based = divmod(end_index, 12)
     month = month_zero_based + 1
     return datetime(year, month, 2 if loan_in and month == 7 else 1)
+
+
+# 30 June, then 31 December: the only dates a contract can end on.
+_CONTRACT_END_DATES = ((6, 30), (12, 31))
+
+
+def add_months(start: datetime, months: int) -> datetime:
+    """Add whole calendar months, clamping the day to the target month's length."""
+    index = start.year * 12 + (start.month - 1) + months
+    year, month_zero_based = divmod(index, 12)
+    month = month_zero_based + 1
+    day = min(start.day, calendar.monthrange(year, month)[1])
+    return start.replace(year=year, month=month, day=day)
+
+
+def is_contract_expiry_date(value: datetime) -> bool:
+    """Whether `value` is a date a contract can end on (30 June or 31 December)."""
+    return (value.month, value.day) in _CONTRACT_END_DATES
+
+
+def contract_remaining_months(expiry: datetime, on_date: datetime) -> int:
+    """Whole months left on a contract at `on_date`, as the game counts them.
+
+    The largest `m` for which `on_date` plus `m` months is on or before the
+    expiry; 0 once the contract has expired.
+    """
+    expiry = expiry.replace(hour=0, minute=0, second=0, microsecond=0)
+    on_date = on_date.replace(hour=0, minute=0, second=0, microsecond=0)
+    if expiry <= on_date:
+        return 0
+    months = (expiry.year - on_date.year) * 12 + expiry.month - on_date.month
+    while months > 0 and add_months(on_date, months) > expiry:
+        months -= 1
+    while add_months(on_date, months + 1) <= expiry:
+        months += 1
+    return months
+
+
+def format_contract_remaining(months: int) -> str:
+    """Format a number of months the way the squad list does, e.g. `2y 9m`."""
+    return f"{months // 12}y {months % 12}m"
+
+
+def format_contract_expiry(expiry: datetime) -> str:
+    """Format an expiry date for display, e.g. `30 Jun 2029`."""
+    return f"{expiry.day} {expiry:%b %Y}"
+
+
+def loan_in_contract_expiry(loan_start: datetime, length_seasons: float) -> datetime:
+    """Return the contract expiry of a player on loan *into* the club.
+
+    The loan contract ends the day before the player leaves the squad: 30 June
+    (the player leaves on 02/07) or 31 December (a six-month loan, leaving 01/01).
+    """
+    end = loan_end_date(loan_start, length_seasons, loan_in=True)
+    return datetime(end.year, end.month, 1) - timedelta(days=1)
 
 
 def safe_float_conversion(value: str | int | float | None) -> float | None:

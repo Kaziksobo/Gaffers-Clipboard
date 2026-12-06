@@ -1,5 +1,6 @@
 """Integration tests for non-OCR career, player, and match persistence flows."""
 
+from datetime import datetime
 from pathlib import Path
 
 from src.data_manager import DataManager
@@ -34,7 +35,7 @@ def test_non_ocr_player_lifecycle_persists_across_reload(
         financial_data={
             "wage": "50,000",
             "market_value": "25,000,000",
-            "contract_length": 4,
+            "contract_expiry": datetime(2028, 6, 30),
             "release_clause": "0",
             "sell_on_clause": 0,
         },

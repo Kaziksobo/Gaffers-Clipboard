@@ -281,7 +281,7 @@ def _financial(dm: DataManager, name: str, date: str) -> None:
         financial_data={
             "wage": "50,000",
             "market_value": "5,000,000",
-            "contract_length": 3,
+            "contract_expiry": datetime(2035, 6, 30),
             "release_clause": "0",
             "sell_on_clause": 0,
         },

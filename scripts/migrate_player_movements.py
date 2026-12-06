@@ -246,7 +246,9 @@ def _apply_loan(
             f"'{loan.name}' played on {apps[0]}, before the loan-in date {start_day}."
         )
 
-    base = Player.model_validate({**raw, "loaned": False, "movement_history": []})
+    base = Player.model_validate(
+        {**_without_finances(raw), "loaned": False, "movement_history": []}
+    )
     history = [m.model_dump(mode="json") for m in base.movement_history]
     terms = {
         "length_seasons": loan.length_seasons,
@@ -265,6 +267,15 @@ def _apply_loan(
         history = [movement]
         raw["loaned"] = False
     raw["movement_history"] = history
+
+
+def _without_finances(raw: dict[str, Any]) -> dict[str, Any]:
+    """Return `raw` minus its financial history, which this script never changes.
+
+    Older files may still hold `contract_length`, which `Player` refuses; contracts
+    are converted afterwards by ``scripts/migrate_contract_expiry.py``.
+    """
+    return {**raw, "financial_history": []}
 
 
 def migrate_players(
@@ -291,12 +302,16 @@ def migrate_players(
     _apply_plan(players, matches, plan, result)
 
     try:
-        models = [Player.model_validate(p) for p in players]
+        models = [Player.model_validate(_without_finances(p)) for p in players]
     except ValidationError as error:
         result.errors.append(f"Migrated players fail validation: {error}")
         return result
 
     dumped = [m.model_dump(mode="json") for m in models]
+    # Contracts are migrated by scripts/migrate_contract_expiry.py, which knows the
+    # career's first day; keep each player's financial history exactly as read.
+    for new, raw in zip(dumped, players, strict=True):
+        new["financial_history"] = raw["financial_history"]
     _check_nothing_else_changed(originals, dumped, merged_ids, result)
 
     result.players = dumped

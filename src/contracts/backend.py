@@ -143,13 +143,48 @@ class PlayerAttributesBuffer(TypedDict, total=False):
 
 
 class FinancialDataPayload(TypedDict):
-    """Expected financial payload shape used by player finance mutations."""
+    """Expected financial payload shape used by player finance mutations.
+
+    `contract_expiry` is the resolved contract end date (30 June or 31 December),
+    or None when no contract is recorded.
+    """
 
     wage: FinancialNumericInput
     market_value: FinancialNumericInput
-    contract_length: NotRequired[FinancialNumericInput | None]
+    contract_expiry: NotRequired[datetime | None]
     release_clause: NotRequired[FinancialNumericInput | None]
     sell_on_clause: NotRequired[FinancialNumericInput | None]
+
+
+class FinancialEntryPayload(TypedDict):
+    """Financial values as entered on the Add Financials form.
+
+    Same as `FinancialDataPayload`, except the contract is the text the user typed
+    (e.g. `2y 9m`); the app resolves it to an expiry date against the in-game date.
+    `contract_left` is ignored for a player on loan into the club, whose contract
+    comes from the loan.
+    """
+
+    wage: FinancialNumericInput
+    market_value: FinancialNumericInput
+    contract_left: NotRequired[str | None]
+    release_clause: NotRequired[FinancialNumericInput | None]
+    sell_on_clause: NotRequired[FinancialNumericInput | None]
+
+
+class ContractEntryState(TypedDict):
+    """What the Add Financials form should show for a player's contract entry.
+
+    `loan_locked` is True for a player on loan into the club: the contract is the
+    loan, so there is nothing to type and `message` describes it. Otherwise
+    `message` previews the expiry the typed text gives, or says why it was
+    rejected (`valid` False). `expiry` is set whenever one could be worked out.
+    """
+
+    loan_locked: bool
+    valid: bool
+    expiry: datetime | None
+    message: str
 
 
 class InjuryDataPayload(TypedDict):

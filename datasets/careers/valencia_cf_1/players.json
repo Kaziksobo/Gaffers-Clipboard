@@ -72,7 +72,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 25000,
                 "market_value": 3000000,
-                "contract_length": 1,
+                "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 6100000,
                 "sell_on_clause": 0
             },
@@ -81,7 +81,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 25000,
                 "market_value": 3600000,
-                "contract_length": 1,
+                "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -90,7 +90,7 @@
                 "in_game_date": "2030-07-01T00:00:00",
                 "wage": 25000,
                 "market_value": 1900000,
-                "contract_length": 1,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -180,7 +180,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 50000,
                 "market_value": 65000000,
-                "contract_length": 5,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 8
             },
@@ -189,7 +189,7 @@
                 "in_game_date": "2030-07-01T00:00:00",
                 "wage": 50000,
                 "market_value": 80500000,
-                "contract_length": 4,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 8
             },
@@ -198,7 +198,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 75000,
                 "market_value": 80500000,
-                "contract_length": 4,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 8
             },
@@ -207,7 +207,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 95000,
                 "market_value": 92000000,
-                "contract_length": 4,
+                "contract_expiry": "2036-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 8
             }
@@ -286,7 +286,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 6700,
                 "market_value": 2900000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -295,7 +295,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 6700,
                 "market_value": 3000000,
-                "contract_length": 1,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -304,7 +304,7 @@
                 "in_game_date": "2031-12-28T00:00:00",
                 "wage": 10000,
                 "market_value": 4400000,
-                "contract_length": 3,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 10800000,
                 "sell_on_clause": 0
             }
@@ -514,7 +514,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 70000,
                 "market_value": 44000000,
-                "contract_length": 1,
+                "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 100000000,
                 "sell_on_clause": 0
             },
@@ -523,7 +523,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 80000,
                 "market_value": 44000000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 100000000,
                 "sell_on_clause": 0
             },
@@ -532,7 +532,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 80000,
                 "market_value": 36000000,
-                "contract_length": 1,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 100000000,
                 "sell_on_clause": 0
             },
@@ -541,7 +541,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 80000,
                 "market_value": 39500000,
-                "contract_length": 0,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 100000000,
                 "sell_on_clause": 0
             }
@@ -654,7 +654,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 14500,
                 "market_value": 2400000,
-                "contract_length": 1,
+                "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -801,7 +801,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 14500,
                 "market_value": 3900000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -810,7 +810,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 14500,
                 "market_value": 4900000,
-                "contract_length": 0,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -887,7 +887,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 14500,
                 "market_value": 7000000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -1104,7 +1104,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 15000,
                 "market_value": 3100000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -1113,7 +1113,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 15000,
                 "market_value": 8000000,
-                "contract_length": 1,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -1330,7 +1330,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 14500,
                 "market_value": 1400000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -1339,7 +1339,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 14500,
                 "market_value": 1700000,
-                "contract_length": 1,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -1409,7 +1409,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 55000,
                 "market_value": 39000000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -1626,7 +1626,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 55000,
                 "market_value": 43500000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 85000000,
                 "sell_on_clause": 0
             },
@@ -1635,7 +1635,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 75000,
                 "market_value": 52000000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 150000000,
                 "sell_on_clause": 0
             },
@@ -1644,7 +1644,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 75000,
                 "market_value": 48500000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 150000000,
                 "sell_on_clause": 0
             },
@@ -1653,7 +1653,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 90000,
                 "market_value": 67000000,
-                "contract_length": 2,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 180000000,
                 "sell_on_clause": 0
             }
@@ -1808,7 +1808,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 34000,
                 "market_value": 29000000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 12
             },
@@ -1817,7 +1817,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 34000,
                 "market_value": 28000000,
-                "contract_length": 1,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 12
             }
@@ -1964,7 +1964,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 50000,
                 "market_value": 35000000,
-                "contract_length": 4,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -1973,7 +1973,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 50000,
                 "market_value": 40000000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -2190,7 +2190,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 50000,
                 "market_value": 108000000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 12
             },
@@ -2199,7 +2199,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 85000,
                 "market_value": 108000000,
-                "contract_length": 5,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 12
             },
@@ -2208,7 +2208,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 85000,
                 "market_value": 113000000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 12
             },
@@ -2217,7 +2217,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 85000,
                 "market_value": 121000000,
-                "contract_length": 2,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 12
             }
@@ -2392,7 +2392,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 15500,
                 "market_value": 2900000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -2401,7 +2401,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 15500,
                 "market_value": 2900000,
-                "contract_length": 0,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -2478,7 +2478,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 11000,
                 "market_value": 5500000,
-                "contract_length": 1,
+                "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -2625,7 +2625,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 14500,
                 "market_value": 1600000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -2634,7 +2634,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 15000,
                 "market_value": 2600000,
-                "contract_length": 0,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -2851,7 +2851,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 15000,
                 "market_value": 8500000,
-                "contract_length": 4,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -2860,7 +2860,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 15000,
                 "market_value": 7500000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -3070,7 +3070,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 11500,
                 "market_value": 1800000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -3079,7 +3079,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 11500,
                 "market_value": 2900000,
-                "contract_length": 1,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -3261,7 +3261,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 65000,
                 "market_value": 24000000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -3270,7 +3270,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 65000,
                 "market_value": 30000000,
-                "contract_length": 0,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -3347,7 +3347,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 38000,
                 "market_value": 21000000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 58000000,
                 "sell_on_clause": 10
             }
@@ -3494,7 +3494,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 55000,
                 "market_value": 53000000,
-                "contract_length": 1,
+                "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 105000000,
                 "sell_on_clause": 0
             },
@@ -3503,7 +3503,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 70000,
                 "market_value": 53000000,
-                "contract_length": 4,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -3512,7 +3512,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 70000,
                 "market_value": 57500000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -3667,7 +3667,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 40000,
                 "market_value": 45500000,
-                "contract_length": 1,
+                "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 90000000,
                 "sell_on_clause": 0
             },
@@ -3676,7 +3676,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 50000,
                 "market_value": 51000000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 120000000,
                 "sell_on_clause": 0
             },
@@ -3685,7 +3685,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 50000,
                 "market_value": 68000000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 120000000,
                 "sell_on_clause": 0
             }
@@ -3902,7 +3902,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 60000,
                 "market_value": 166000000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -3911,7 +3911,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 130000,
                 "market_value": 179000000,
-                "contract_length": 4,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -3920,7 +3920,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 130000,
                 "market_value": 187500000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -3929,7 +3929,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 150000,
                 "market_value": 206500000,
-                "contract_length": 3,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 600000000,
                 "sell_on_clause": 0
             }
@@ -4007,7 +4007,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 14500,
                 "market_value": 1200000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -4084,7 +4084,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 14500,
                 "market_value": 3300000,
-                "contract_length": 1,
+                "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -4301,7 +4301,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 12000,
                 "market_value": 2000000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -4310,7 +4310,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 12000,
                 "market_value": 2200000,
-                "contract_length": 0,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -4319,7 +4319,7 @@
                 "in_game_date": "2031-05-22T00:00:00",
                 "wage": 15000,
                 "market_value": 3300000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -4494,7 +4494,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 18000,
                 "market_value": 27000000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 9
             },
@@ -4503,7 +4503,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 35000,
                 "market_value": 27000000,
-                "contract_length": 4,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 9
             },
@@ -4512,7 +4512,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 35000,
                 "market_value": 30000000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 9
             }
@@ -4737,7 +4737,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 15500,
                 "market_value": 6000000,
-                "contract_length": 1,
+                "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -4746,7 +4746,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 20000,
                 "market_value": 8500000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -4755,7 +4755,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 25000,
                 "market_value": 14000000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 40000000,
                 "sell_on_clause": 0
             }
@@ -4972,7 +4972,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 15500,
                 "market_value": 4900000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -4981,7 +4981,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 15500,
                 "market_value": 16000000,
-                "contract_length": 1,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -5234,7 +5234,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 80000,
                 "market_value": 132000000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 15
             },
@@ -5243,7 +5243,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 150000,
                 "market_value": 132000000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 15
             },
@@ -5252,7 +5252,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 150000,
                 "market_value": 134500000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 15
             },
@@ -5261,7 +5261,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 150000,
                 "market_value": 138000000,
-                "contract_length": 1,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 15
             }
@@ -5500,7 +5500,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 35000,
                 "market_value": 109000000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 11
             },
@@ -5509,7 +5509,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 55000,
                 "market_value": 109000000,
-                "contract_length": 5,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 300000000,
                 "sell_on_clause": 11
             },
@@ -5518,7 +5518,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 80000,
                 "market_value": 118500000,
-                "contract_length": 5,
+                "contract_expiry": "2036-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 11
             },
@@ -5527,7 +5527,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 80000,
                 "market_value": 132500000,
-                "contract_length": 4,
+                "contract_expiry": "2036-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 11
             }
@@ -5760,7 +5760,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 28000,
                 "market_value": 25000000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -5769,7 +5769,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 28000,
                 "market_value": 25000000,
-                "contract_length": 1,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -5778,7 +5778,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 40000,
                 "market_value": 29500000,
-                "contract_length": 5,
+                "contract_expiry": "2037-06-30T00:00:00",
                 "release_clause": 66000000,
                 "sell_on_clause": 0
             }
@@ -5926,7 +5926,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 25000,
                 "market_value": 23500000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 42500000,
                 "sell_on_clause": 0
             },
@@ -5935,7 +5935,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 35000,
                 "market_value": 31000000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 85000000,
                 "sell_on_clause": 0
             }
@@ -6152,7 +6152,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 16500,
                 "market_value": 4000000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -6161,7 +6161,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 16500,
                 "market_value": 33500000,
-                "contract_length": 1,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -6170,7 +6170,7 @@
                 "in_game_date": "2031-07-01T00:00:00",
                 "wage": 40000,
                 "market_value": 51000000,
-                "contract_length": 6,
+                "contract_expiry": "2038-06-30T00:00:00",
                 "release_clause": 125000000,
                 "sell_on_clause": 0
             }
@@ -6310,7 +6310,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 17500,
                 "market_value": 2800000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -6319,7 +6319,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 17500,
                 "market_value": 3900000,
-                "contract_length": 0,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -6536,7 +6536,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 17500,
                 "market_value": 3400000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -6545,7 +6545,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 17500,
                 "market_value": 3600000,
-                "contract_length": 1,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -6692,7 +6692,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 16500,
                 "market_value": 5000000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -6701,7 +6701,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 16500,
                 "market_value": 9500000,
-                "contract_length": 0,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -6918,7 +6918,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 22000,
                 "market_value": 35500000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 29000000,
                 "sell_on_clause": 0
             },
@@ -6927,7 +6927,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 30000,
                 "market_value": 35500000,
-                "contract_length": 4,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 115000000,
                 "sell_on_clause": 0
             },
@@ -6936,7 +6936,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 30000,
                 "market_value": 39500000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 115000000,
                 "sell_on_clause": 0
             }
@@ -7153,7 +7153,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 110000,
                 "market_value": 105500000,
-                "contract_length": 4,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 250000000,
                 "sell_on_clause": 6
             },
@@ -7162,7 +7162,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 110000,
                 "market_value": 119000000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 250000000,
                 "sell_on_clause": 6
             },
@@ -7171,7 +7171,7 @@
                 "in_game_date": "2030-08-24T00:00:00",
                 "wage": 130000,
                 "market_value": 127500000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 6
             },
@@ -7180,7 +7180,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 130000,
                 "market_value": 126500000,
-                "contract_length": 2,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 6
             }
@@ -7441,7 +7441,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 55000,
                 "market_value": 43500000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 8
             },
@@ -7450,7 +7450,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 60000,
                 "market_value": 47000000,
-                "contract_length": 4,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 8
             },
@@ -7459,7 +7459,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 60000,
                 "market_value": 46000000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 8
             }
@@ -7712,7 +7712,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 14500,
                 "market_value": 4600000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -7721,7 +7721,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 15000,
                 "market_value": 6500000,
-                "contract_length": 0,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -7938,7 +7938,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 17000,
                 "market_value": 7000000,
-                "contract_length": 1,
+                "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -7947,7 +7947,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 20000,
                 "market_value": 9500000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -7956,7 +7956,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 20000,
                 "market_value": 14500000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -8103,7 +8103,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 28000,
                 "market_value": 93000000,
-                "contract_length": 2,
+                "contract_expiry": "2031-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 11
             },
@@ -8112,7 +8112,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 60000,
                 "market_value": 93000000,
-                "contract_length": 5,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 11
             },
@@ -8121,7 +8121,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 60000,
                 "market_value": 123000000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 11
             }
@@ -8338,7 +8338,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 15500,
                 "market_value": 124000000,
-                "contract_length": 1,
+                "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -8347,7 +8347,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 75000,
                 "market_value": 124000000,
-                "contract_length": 6,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 300000000,
                 "sell_on_clause": 0
             },
@@ -8356,7 +8356,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 100000,
                 "market_value": 182500000,
-                "contract_length": 5,
+                "contract_expiry": "2036-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -8365,7 +8365,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 100000,
                 "market_value": 210000000,
-                "contract_length": 4,
+                "contract_expiry": "2036-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -8485,7 +8485,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 16000,
                 "market_value": 16000000,
-                "contract_length": 1,
+                "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -8494,7 +8494,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 25000,
                 "market_value": 16000000,
-                "contract_length": 4,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -8711,7 +8711,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 18500,
                 "market_value": 2800000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -8720,7 +8720,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 18500,
                 "market_value": 7500000,
-                "contract_length": 1,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -8937,7 +8937,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 50000,
                 "market_value": 185000000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 300000000,
                 "sell_on_clause": 13
             },
@@ -8946,7 +8946,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 80000,
                 "market_value": 185000000,
-                "contract_length": 6,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 600000000,
                 "sell_on_clause": 13
             },
@@ -8955,7 +8955,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 80000,
                 "market_value": 185000000,
-                "contract_length": 4,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 600000000,
                 "sell_on_clause": 13
             },
@@ -8964,7 +8964,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 100000,
                 "market_value": 227000000,
-                "contract_length": 4,
+                "contract_expiry": "2036-06-30T00:00:00",
                 "release_clause": 700000000,
                 "sell_on_clause": 13
             }
@@ -9112,7 +9112,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 18000,
                 "market_value": 25500000,
-                "contract_length": 1,
+                "contract_expiry": "2030-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -9121,7 +9121,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 30000,
                 "market_value": 25500000,
-                "contract_length": 4,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 75000000,
                 "sell_on_clause": 0
             },
@@ -9130,7 +9130,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 40000,
                 "market_value": 43000000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 126000000,
                 "sell_on_clause": 0
             }
@@ -9347,7 +9347,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 14500,
                 "market_value": 5500000,
-                "contract_length": 4,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 27500000,
                 "sell_on_clause": 0
             },
@@ -9356,7 +9356,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 15000,
                 "market_value": 5000000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 27500000,
                 "sell_on_clause": 0
             }
@@ -9566,7 +9566,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 29000,
                 "market_value": 24500000,
-                "contract_length": 4,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -9575,7 +9575,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 29000,
                 "market_value": 28500000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -9584,7 +9584,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 29000,
                 "market_value": 34500000,
-                "contract_length": 2,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -9794,7 +9794,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 40000,
                 "market_value": 50500000,
-                "contract_length": 4,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 12
             },
@@ -9803,7 +9803,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 60000,
                 "market_value": 96500000,
-                "contract_length": 5,
+                "contract_expiry": "2036-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 12
             },
@@ -9812,7 +9812,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 75000,
                 "market_value": 116000000,
-                "contract_length": 5,
+                "contract_expiry": "2037-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 12
             }
@@ -10079,7 +10079,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 38000,
                 "market_value": 37500000,
-                "contract_length": 4,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 100000000,
                 "sell_on_clause": 0
             },
@@ -10088,7 +10088,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 38000,
                 "market_value": 47500000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 100000000,
                 "sell_on_clause": 0
             },
@@ -10097,7 +10097,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 65000,
                 "market_value": 51500000,
-                "contract_length": 5,
+                "contract_expiry": "2037-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -10307,7 +10307,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 14500,
                 "market_value": 2700000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -10316,7 +10316,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 14500,
                 "market_value": 4800000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -10561,7 +10561,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 15500,
                 "market_value": 1800000,
-                "contract_length": 3,
+                "contract_expiry": "2032-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -10570,7 +10570,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 15500,
                 "market_value": 2000000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -10780,7 +10780,7 @@
                 "in_game_date": "2029-07-01T00:00:00",
                 "wage": 65000,
                 "market_value": 40500000,
-                "contract_length": 4,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -10789,7 +10789,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 65000,
                 "market_value": 47000000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -10798,7 +10798,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 65000,
                 "market_value": 59000000,
-                "contract_length": 2,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -10883,7 +10883,7 @@
                 "in_game_date": "2030-02-23T00:00:00",
                 "wage": 17500,
                 "market_value": 1800000,
-                "contract_length": 3,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -11093,7 +11093,7 @@
                 "in_game_date": "2030-02-23T00:00:00",
                 "wage": 16000,
                 "market_value": 2900000,
-                "contract_length": 3,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -11102,7 +11102,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 16000,
                 "market_value": 2500000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -11277,7 +11277,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 14500,
                 "market_value": 1200000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -11452,7 +11452,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 17500,
                 "market_value": 2200000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -11592,7 +11592,7 @@
                 "in_game_date": "2030-07-02T00:00:00",
                 "wage": 17500,
                 "market_value": 3000000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -11768,7 +11768,7 @@
                 "in_game_date": "2030-07-12T00:00:00",
                 "wage": 60000,
                 "market_value": 46000000,
-                "contract_length": 4,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 10
             },
@@ -11777,7 +11777,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 60000,
                 "market_value": 68500000,
-                "contract_length": 3,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 10
             }
@@ -11917,7 +11917,7 @@
                 "in_game_date": "2030-07-22T00:00:00",
                 "wage": 130000,
                 "market_value": 93500000,
-                "contract_length": 4,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -11926,7 +11926,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 130000,
                 "market_value": 127500000,
-                "contract_length": 3,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -12074,7 +12074,7 @@
                 "in_game_date": "2030-07-29T00:00:00",
                 "wage": 150000,
                 "market_value": 103500000,
-                "contract_length": 4,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -12083,7 +12083,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 150000,
                 "market_value": 112500000,
-                "contract_length": 3,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -12231,7 +12231,7 @@
                 "in_game_date": "2030-08-10T00:00:00",
                 "wage": 55000,
                 "market_value": 26500000,
-                "contract_length": 2,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             },
@@ -12240,7 +12240,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 55000,
                 "market_value": 29000000,
-                "contract_length": 1,
+                "contract_expiry": "2033-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -12388,7 +12388,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 140000,
                 "market_value": 145000000,
-                "contract_length": 3,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -12550,7 +12550,7 @@
                 "in_game_date": "2030-10-15T00:00:00",
                 "wage": 8400,
                 "market_value": 3200000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -12690,7 +12690,7 @@
                 "in_game_date": "2030-10-15T00:00:00",
                 "wage": 7800,
                 "market_value": 4700000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -12830,7 +12830,7 @@
                 "in_game_date": "2030-11-12T00:00:00",
                 "wage": 8400,
                 "market_value": 3200000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -12970,7 +12970,7 @@
                 "in_game_date": "2030-12-27T00:00:00",
                 "wage": 7800,
                 "market_value": 4400000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -13110,7 +13110,7 @@
                 "in_game_date": "2031-01-13T00:00:00",
                 "wage": 9300,
                 "market_value": 2500000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -13215,7 +13215,7 @@
                 "in_game_date": "2031-03-12T00:00:00",
                 "wage": 7800,
                 "market_value": 2600000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -13320,7 +13320,7 @@
                 "in_game_date": "2031-03-12T00:00:00",
                 "wage": 9300,
                 "market_value": 4100000,
-                "contract_length": 3,
+                "contract_expiry": "2034-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -13390,7 +13390,7 @@
                 "in_game_date": "2031-07-02T00:00:00",
                 "wage": 20000,
                 "market_value": 32500000,
-                "contract_length": 4,
+                "contract_expiry": "2036-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -13460,7 +13460,7 @@
                 "in_game_date": "2031-07-23T00:00:00",
                 "wage": 50000,
                 "market_value": 35500000,
-                "contract_length": 4,
+                "contract_expiry": "2036-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 9
             }
@@ -13530,7 +13530,7 @@
                 "in_game_date": "2031-07-28T00:00:00",
                 "wage": 70000,
                 "market_value": 55500000,
-                "contract_length": 4,
+                "contract_expiry": "2036-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -13636,7 +13636,7 @@
                 "in_game_date": "2031-11-23T00:00:00",
                 "wage": 80000,
                 "market_value": 105500000,
-                "contract_length": 4,
+                "contract_expiry": "2036-06-30T00:00:00",
                 "release_clause": 280000000,
                 "sell_on_clause": 12
             }
@@ -13706,7 +13706,7 @@
                 "in_game_date": "2031-08-25T00:00:00",
                 "wage": 80000,
                 "market_value": 56500000,
-                "contract_length": 4,
+                "contract_expiry": "2036-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -13791,7 +13791,7 @@
                 "in_game_date": "2031-11-08T00:00:00",
                 "wage": 7700,
                 "market_value": 1800000,
-                "contract_length": 3,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -13861,7 +13861,7 @@
                 "in_game_date": "2031-11-08T00:00:00",
                 "wage": 10000,
                 "market_value": 2300000,
-                "contract_length": 3,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -13931,7 +13931,7 @@
                 "in_game_date": "2032-01-04T00:00:00",
                 "wage": 7700,
                 "market_value": 2400000,
-                "contract_length": 3,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -14001,7 +14001,7 @@
                 "in_game_date": "2032-01-04T00:00:00",
                 "wage": 9500,
                 "market_value": 2000000,
-                "contract_length": 3,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -14071,7 +14071,7 @@
                 "in_game_date": "2032-01-07T00:00:00",
                 "wage": 9000,
                 "market_value": 2800000,
-                "contract_length": 3,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }
@@ -14141,7 +14141,7 @@
                 "in_game_date": "2032-02-08T00:00:00",
                 "wage": 8800,
                 "market_value": 3900000,
-                "contract_length": 3,
+                "contract_expiry": "2035-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
             }

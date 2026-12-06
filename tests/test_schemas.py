@@ -140,7 +140,7 @@ def _financial_payload(**overrides: object) -> dict[str, object]:
         "in_game_date": "01/08/24",
         "wage": 50000,
         "market_value": 5000000,
-        "contract_length": 3,
+        "contract_expiry": dt.datetime(2028, 6, 30),
         "release_clause": 0,
         "sell_on_clause": 0,
         **overrides,
@@ -421,6 +421,111 @@ def test_financial_snapshot_defaults_empty_optional_field_to_zero() -> None:
     snapshot = FinancialSnapshot.model_validate(_financial_payload(release_clause=""))
 
     assert snapshot.release_clause == 0
+
+
+# ---------------------------------------------------------------------------
+# FinancialSnapshot — contract expiry
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "expiry",
+    [
+        dt.datetime(2029, 6, 30),
+        dt.datetime(2029, 12, 31),
+        "2029-06-30T00:00:00",
+        "30/06/29",
+    ],
+)
+def test_financial_snapshot_accepts_contract_end_dates(
+    expiry: dt.datetime | str,
+) -> None:
+    """30 June and 31 December expiries are accepted, as datetimes or strings."""
+    snapshot = FinancialSnapshot.model_validate(
+        _financial_payload(contract_expiry=expiry)
+    )
+
+    assert snapshot.contract_expiry is not None
+    assert (snapshot.contract_expiry.month, snapshot.contract_expiry.day) in (
+        (6, 30),
+        (12, 31),
+    )
+
+
+@pytest.mark.parametrize(
+    "expiry", [dt.datetime(2029, 7, 1), dt.datetime(2029, 6, 15), "01/01/30"]
+)
+def test_financial_snapshot_rejects_other_expiry_dates(
+    expiry: dt.datetime | str,
+) -> None:
+    """Anything other than 30 June or 31 December cannot be stored."""
+    with pytest.raises(ValidationError, match="30 June or 31 December"):
+        FinancialSnapshot.model_validate(_financial_payload(contract_expiry=expiry))
+
+
+def test_financial_snapshot_contract_is_optional() -> None:
+    """No contract recorded is None."""
+    payload = _financial_payload()
+    del payload["contract_expiry"]
+
+    assert FinancialSnapshot.model_validate(payload).contract_expiry is None
+
+
+def test_financial_snapshot_refuses_an_unmigrated_contract_length() -> None:
+    """The old whole-years field is not read: it points at the migration script."""
+    payload = _financial_payload(contract_length=2)
+    del payload["contract_expiry"]
+
+    with pytest.raises(ValidationError, match=r"migrate_contract_expiry.py"):
+        FinancialSnapshot.model_validate(payload)
+
+
+def test_player_refuses_an_unmigrated_contract_length() -> None:
+    """A player file that still stores `contract_length` fails to load."""
+    snapshot = _financial_payload(contract_length=2)
+    del snapshot["contract_expiry"]
+
+    with pytest.raises(ValidationError, match=r"migrate_contract_expiry.py"):
+        Player.model_validate(_player_payload(financial_history=[snapshot]))
+
+
+# ---------------------------------------------------------------------------
+# Player — contract of a player on loan in
+# ---------------------------------------------------------------------------
+
+
+def test_player_loan_in_contract_expiry_is_the_loan_end() -> None:
+    """While on loan in, the contract is the loan, ending the day before they go."""
+    raw = _player_payload(
+        sold=False,
+        movement_history=[
+            {
+                "kind": "loaned_in",
+                "in_game_date": "31/08/26",
+                "loan_terms": {"length_seasons": 1.0, "wage_percentage": 50},
+            }
+        ],
+    )
+
+    assert Player.model_validate(raw).loan_in_contract_expiry == dt.datetime(
+        2027, 6, 30
+    )
+
+
+def test_player_loan_in_contract_expiry_is_none_once_bought() -> None:
+    """After the loan is bought the contract is a normal one."""
+    raw = _player_payload(
+        movement_history=[
+            {
+                "kind": "loaned_in",
+                "in_game_date": "31/08/26",
+                "loan_terms": {"length_seasons": 2.0, "wage_percentage": 50},
+            },
+            {"kind": "loan_bought", "in_game_date": "31/08/27"},
+        ],
+    )
+
+    assert Player.model_validate(raw).loan_in_contract_expiry is None
 
 
 # ---------------------------------------------------------------------------

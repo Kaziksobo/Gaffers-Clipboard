@@ -116,6 +116,15 @@ harmless, so the same command can be re-run (for example to add `--promote`).
 required to apply) and refuses anything under `datasets/`. Afterwards refresh the controlled datasets from the
 migrated folders with `import_career.py --update` (players only for careers whose matches did not change).
 
+`scripts/migrate_contract_expiry.py` does the same for contracts: it replaces each financial snapshot's old
+whole-years `contract_length` with a `contract_expiry` date. The app no longer converts old files itself: it
+refuses any `players.json` that still holds `contract_length`, so run the script on `data/` (dry run first)
+before opening a career saved by an older version, and **before** importing an export into `datasets/`
+(`import_career.py` rejects unmigrated players too). All the conversion rules live in the script alone. The
+dry run prints a review list (day-one zeros, any player whose contract would get shorter) to check before
+`--apply --backup-dir <folder>`. Players need a `movement_history`, so run `migrate_player_movements.py`
+first on older files.
+
 ## Rolling back
 
 Copy `performance_weights.json`, `performance_means_stds.json` and `fit_manifest.json` from the
@@ -146,6 +155,7 @@ checks, `pool` is eligible for the pooled fit. A career needs `pool` to be inclu
 | Script | Does |
 |---|---|
 | `scripts/import_career.py` | validate and import or update a career in `datasets/` |
+| `scripts/migrate_contract_expiry.py` | convert a live `data/` career's contracts to expiry dates |
 | `scripts/refit_config.py` | import (optional), refit, report, promote |
 | `scripts/regen_rating_anchors.py` | regenerate the golden anchors from the live config |
 | `scripts/run_validation.py` | execute the validation notebooks |
