@@ -47,6 +47,10 @@ Flags
         With ``--import`` of an existing career: player ids deliberately absent from
         the export (see ``import_career.py``).
 
+--allow-changed-ids
+        With ``--import`` of an existing career: ids of existing matches deliberately
+        corrected in the export (see ``import_career.py``).
+
 --careers
         Fit only these careers (default: every career tagged ``pool``).
 
@@ -83,13 +87,17 @@ from workshop.lib import fit, refit  # noqa: E402
 CANDIDATE_DIR = refit.CANDIDATES_DIR / "latest"
 
 
-def import_data(source: Path, allow_removed_ids: list[int]) -> int:
+def import_data(
+    source: Path, allow_removed_ids: list[int], allow_changed_ids: list[int]
+) -> int:
     """Import an export into ``datasets/`` as a new career or an update.
 
     Args:
         source (Path): Folder with the three career JSON files.
         allow_removed_ids (list[int]): Player ids deliberately absent from the
             export (passed to ``import_career`` for updates).
+        allow_changed_ids (list[int]): Ids of existing matches deliberately
+            corrected in the export (passed to ``import_career`` for updates).
 
     Returns:
         int: Exit code from ``import_career`` (0 on success).
@@ -102,6 +110,8 @@ def import_data(source: Path, allow_removed_ids: list[int]) -> int:
         args.append("--update")
         if allow_removed_ids:
             args += ["--allow-removed-ids", *(str(i) for i in allow_removed_ids)]
+        if allow_changed_ids:
+            args += ["--allow-changed-ids", *(str(i) for i in allow_changed_ids)]
     return import_career.main(args)
 
 
@@ -151,6 +161,13 @@ def main(argv: list[str] | None = None) -> int:
         help="With --import: player ids deliberately absent from the export.",
     )
     parser.add_argument(
+        "--allow-changed-ids",
+        nargs="+",
+        type=int,
+        default=[],
+        help="With --import: ids of existing matches deliberately corrected.",
+    )
+    parser.add_argument(
         "--careers", nargs="+", help="Careers to fit (default: all pool)."
     )
     parser.add_argument("--promote", action="store_true", help="Apply to config/.")
@@ -163,7 +180,10 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--validate needs --promote (it validates the new config)")
 
     if args.source is not None and (
-        import_data(args.source.resolve(), args.allow_removed_ids) != 0
+        import_data(
+            args.source.resolve(), args.allow_removed_ids, args.allow_changed_ids
+        )
+        != 0
     ):
         print("Import failed; nothing was refitted.")
         return 1

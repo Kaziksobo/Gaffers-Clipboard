@@ -125,6 +125,23 @@ dry run prints a review list (day-one zeros, any player whose contract would get
 `--apply --backup-dir <folder>`. Players need a `movement_history`, so run `migrate_player_movements.py`
 first on older files.
 
+## A match was corrected in the live data
+
+`--update` also rejects an export in which an existing match differs from the one in `datasets/`, because the
+datasets copy is meant to be an unchanged prefix of the live data. If you deliberately fixed a match (for
+example a mistyped possession total) name the ids:
+
+```powershell
+uv run python scripts/refit_config.py --import "C:\path\to\valencia_cf_1" --allow-changed-ids 68 71 110
+# or, without refitting:
+uv run python scripts/import_career.py "C:\path\to\valencia_cf_1" --update --allow-changed-ids 68 71 110
+```
+
+The corrected match replaces the old one and every changed value in it is printed, so check the list is what
+you meant (stored ratings are ignored). Only the named matches may differ. Naming a match that did not change is
+harmless, so the command can be re-run; naming an id that is not an existing match is an error. A correction
+changes the data the config was fitted on, so refit afterwards.
+
 ## Rolling back
 
 Copy `performance_weights.json`, `performance_means_stds.json` and `fit_manifest.json` from the

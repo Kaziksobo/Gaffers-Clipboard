@@ -33,7 +33,8 @@ Checks
 - With ``--update``: the existing matches are an unchanged prefix of the new
   export (ignoring ``match_rating``), and no existing player id or name changed.
   A player may only disappear if named in ``--allow-removed-ids`` (and then only
-  if no match has a performance by them).
+  if no match has a performance by them). An existing match may only differ if
+  named in ``--allow-changed-ids``; every changed value in it is then printed.
 
 Ratings
 -------
@@ -63,6 +64,13 @@ source
         missing player is still an error, and so is naming an id that is still in
         the export. Repeating an import after the removal was applied is fine.
 
+--allow-changed-ids
+        With ``--update``: ids of existing matches that were deliberately corrected
+        in the live data (for example a mistyped possession total). The new copy
+        replaces the old one and every changed value is printed. Naming a match that
+        did not change is fine, so a repeated import still works; naming an id that
+        is not an existing match is an error.
+
 --keep-ratings
         Do not null ``match_rating``.
 
@@ -83,6 +91,7 @@ import shutil
 import sys
 import tomllib
 from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -195,6 +204,33 @@ def strip_ratings(matches: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return stripped
 
 
+def differences(old: object, new: object, path: str = "") -> Iterator[str]:
+    """Yield a description of every difference between two JSON-like values.
+
+    Args:
+        old (object): Existing value.
+        new (object): Incoming value.
+        path (str): Location prefix used in the descriptions.
+
+    Yields:
+        str: One description per differing value, in key order.
+    """
+    if isinstance(old, dict) and isinstance(new, dict):
+        for key in sorted(set(old) | set(new)):
+            if key not in old or key not in new:
+                yield f"{path}/{key}: key present in only one version"
+            else:
+                yield from differences(old[key], new[key], f"{path}/{key}")
+    elif isinstance(old, list) and isinstance(new, list):
+        if len(old) != len(new):
+            yield f"{path}: list length {len(old)} vs {len(new)}"
+        else:
+            for i, (a, b) in enumerate(zip(old, new, strict=True)):
+                yield from differences(a, b, f"{path}[{i}]")
+    elif old != new:
+        yield f"{path}: {old!r} vs {new!r}"
+
+
 def first_difference(old: object, new: object, path: str = "") -> str | None:
     """Describe the first difference between two JSON-like values.
 
@@ -206,23 +242,7 @@ def first_difference(old: object, new: object, path: str = "") -> str | None:
     Returns:
         str | None: A description of the first difference, or None if equal.
     """
-    if isinstance(old, dict) and isinstance(new, dict):
-        for key in sorted(set(old) | set(new)):
-            if key not in old or key not in new:
-                return f"{path}/{key}: key present in only one version"
-            diff = first_difference(old[key], new[key], f"{path}/{key}")
-            if diff:
-                return diff
-        return None
-    if isinstance(old, list) and isinstance(new, list):
-        if len(old) != len(new):
-            return f"{path}: list length {len(old)} vs {len(new)}"
-        for i, (a, b) in enumerate(zip(old, new, strict=True)):
-            diff = first_difference(a, b, f"{path}[{i}]")
-            if diff:
-                return diff
-        return None
-    return None if old == new else f"{path}: {old!r} vs {new!r}"
+    return next(differences(old, new, path), None)
 
 
 def schema_problems(
@@ -325,6 +345,7 @@ def update_problems(
     old_players: list[dict[str, Any]],
     new_players: list[dict[str, Any]],
     allowed_removed: frozenset[int] = frozenset(),
+    allowed_changed: frozenset[int] = frozenset(),
 ) -> list[str]:
     """Check that an incoming export extends an existing career without rewriting it.
 
@@ -335,6 +356,8 @@ def update_problems(
         new_players (list[dict[str, Any]]): Players in the incoming export.
         allowed_removed (frozenset[int]): Player ids that may be absent from the
             export because the removal is deliberate.
+        allowed_changed (frozenset[int]): Ids of existing matches that may differ
+            from the datasets copy because the correction is deliberate.
 
     Returns:
         list[str]: Problems found (empty when the export is a valid extension).
@@ -347,10 +370,22 @@ def update_problems(
         )
     old_s, new_s = strip_ratings(old_matches), strip_ratings(new_matches)
     for old, new in zip(old_s, new_s, strict=False):
+        if old["id"] in allowed_changed:
+            continue
         diff = first_difference(old, new)
         if diff:
-            problems.append(f"existing match id={old['id']} changed: {diff}")
+            problems.append(
+                f"existing match id={old['id']} changed: {diff}; if that is a "
+                f"deliberate correction pass --allow-changed-ids {old['id']}"
+            )
             break
+    # An unchanged match is fine: repeating an import after the correction was
+    # applied must not fail. Only an id that is not a match at all is an error.
+    old_ids = {m["id"] for m in old_matches}
+    problems.extend(
+        f"--allow-changed-ids {mid}: there is no existing match with that id"
+        for mid in sorted(allowed_changed - old_ids)
+    )
     new_by_id = {p["id"]: p for p in new_players}
     performers = {
         perf.get("player_id")
@@ -384,6 +419,30 @@ def update_problems(
         if pid in new_by_id
     )
     return problems
+
+
+def accepted_corrections(
+    old_matches: list[dict[str, Any]],
+    new_matches: list[dict[str, Any]],
+    allowed_changed: frozenset[int],
+) -> list[str]:
+    """List every value changed in the matches named by ``--allow-changed-ids``.
+
+    Args:
+        old_matches (list[dict[str, Any]]): Matches currently in the datasets folder.
+        new_matches (list[dict[str, Any]]): Matches in the incoming export.
+        allowed_changed (frozenset[int]): Ids of matches allowed to differ.
+
+    Returns:
+        list[str]: One line per changed value, so every accepted edit is visible.
+    """
+    old_s, new_s = strip_ratings(old_matches), strip_ratings(new_matches)
+    return [
+        f"match id={old['id']} corrected: {diff}"
+        for old, new in zip(old_s, new_s, strict=False)
+        if old["id"] in allowed_changed
+        for diff in differences(old, new)
+    ]
 
 
 def summarise(matches: list[dict[str, Any]]) -> list[str]:
@@ -479,6 +538,13 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="With --update: player ids deliberately absent from the export.",
     )
     parser.add_argument(
+        "--allow-changed-ids",
+        nargs="+",
+        type=int,
+        default=[],
+        help="With --update: ids of existing matches deliberately corrected.",
+    )
+    parser.add_argument(
         "--keep-ratings", action="store_true", help="Keep match_rating."
     )
     parser.add_argument("--dry-run", action="store_true", help="Validate only.")
@@ -489,6 +555,61 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="Datasets directory (default: <project root>/datasets).",
     )
     return parser.parse_args(argv)
+
+
+def argument_error(args: argparse.Namespace, dest: Path, exists: bool) -> str | None:
+    """Return why the arguments do not fit the destination, or None if they do.
+
+    Args:
+        args (argparse.Namespace): Parsed arguments.
+        dest (Path): The career folder the export would be written to.
+        exists (bool): Whether that folder already exists.
+
+    Returns:
+        str | None: An error message, or None when the combination is valid.
+    """
+    if exists and not args.update:
+        return f"{dest} already exists; pass --update to refresh it."
+    if args.update and not exists:
+        return f"--update given but {dest} does not exist."
+    for flag, given in (
+        ("--allow-removed-ids", args.allow_removed_ids),
+        ("--allow-changed-ids", args.allow_changed_ids),
+    ):
+        if given and not args.update:
+            return f"{flag} only applies together with --update."
+    return None
+
+
+def check_update(
+    dest: Path,
+    matches: list[dict[str, Any]],
+    players: list[dict[str, Any]],
+    args: argparse.Namespace,
+) -> tuple[list[str], list[str]]:
+    """Compare an incoming export with the career already in ``datasets/``.
+
+    Args:
+        dest (Path): The existing career folder.
+        matches (list[dict[str, Any]]): Matches in the incoming export.
+        players (list[dict[str, Any]]): Players in the incoming export.
+        args (argparse.Namespace): Parsed arguments (the ``--allow-*`` flags).
+
+    Returns:
+        tuple[list[str], list[str]]: The problems found, and a line for every value
+            changed in a match named by ``--allow-changed-ids``.
+    """
+    old_matches = read_records(dest / "matches.json")
+    allowed_changed = frozenset(args.allow_changed_ids)
+    problems = update_problems(
+        old_matches,
+        matches,
+        read_records(dest / "players.json"),
+        players,
+        frozenset(args.allow_removed_ids),
+        allowed_changed,
+    )
+    return problems, accepted_corrections(old_matches, matches, allowed_changed)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -520,29 +641,23 @@ def main(argv: list[str] | None = None) -> int:
 
     dest = datasets_dir / "careers" / name
     exists = dest.is_dir()
-    if exists and not args.update:
-        print(f"ERROR: {dest} already exists; pass --update to refresh it.")
-        return 1
-    if args.update and not exists:
-        print(f"ERROR: --update given but {dest} does not exist.")
-        return 1
-    if args.allow_removed_ids and not args.update:
-        print("ERROR: --allow-removed-ids only applies together with --update.")
+    error = argument_error(args, dest, exists)
+    if error:
+        print(f"ERROR: {error}")
         return 1
 
     problems = validate_career(name, matches, players, metadata)
     in_place = exists and source == dest.resolve()
+    corrections: list[str] = []
     if exists and not in_place:
-        problems += update_problems(
-            read_records(dest / "matches.json"),
-            matches,
-            read_records(dest / "players.json"),
-            players,
-            frozenset(args.allow_removed_ids),
-        )
+        update_issues, corrections = check_update(dest, matches, players, args)
+        problems += update_issues
 
     print(f"{name}: {'update' if exists else 'new career'}")
     print("\n".join(summarise(matches)))
+    if corrections:
+        print("Corrections accepted:")
+        print("\n".join(f"  - {c}" for c in corrections))
     if problems:
         print("PROBLEMS:")
         print("\n".join(f"  - {p}" for p in problems))
