@@ -25,7 +25,9 @@ from datetime import datetime, timedelta
 from typing import cast
 
 from src.contracts.backend import (
+    CarriedFinancialField,
     ContractEntryState,
+    FinancialCarryForward,
     FinancialDataPayload,
     FinancialEntryPayload,
 )
@@ -35,6 +37,7 @@ from src.exceptions import (
     DataPersistenceError,
     IncompleteDataError,
 )
+from src.schemas import FinancialSnapshot, Player
 from src.utils import (
     add_months,
     contract_remaining_months,
@@ -191,6 +194,46 @@ def describe_contract(expiry: datetime, on_date: datetime) -> str:
     return f"Expires {format_contract_expiry(expiry)} ({left} left)"
 
 
+# Money and clause fields that a blank entry carries forward from the last snapshot,
+# in form order, with the form's name for each. Wage and market value are required
+# when there is nothing to carry.
+_CARRIED_FIELDS = (
+    ("wage", "Wage"),
+    ("market_value", "Market Value"),
+    ("release_clause", "Release Clause"),
+    ("sell_on_clause", "Sell On Clause (%)"),
+)
+_REQUIRED_FIELDS = frozenset({"wage", "market_value"})
+
+
+def _contract_state(
+    *,
+    valid: bool = True,
+    expiry: datetime | None = None,
+    message: str = "",
+    loan_locked: bool = False,
+    carried: bool = False,
+) -> ContractEntryState:
+    """Build a `ContractEntryState`, defaulting to a valid, uncarried, empty one."""
+    return {
+        "loan_locked": loan_locked,
+        "valid": valid,
+        "expiry": expiry,
+        "message": message,
+        "carried": carried,
+    }
+
+
+def _is_blank(value: object) -> bool:
+    """Whether a typed financial value is blank (a typed `0` is a value)."""
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def _display_value(key: str, value: int) -> str:
+    """Format a carried number for the warning, e.g. `50,000` or `10%`."""
+    return f"{value}%" if key == "sell_on_clause" else f"{value:,}"
+
+
 class FinancialsService:
     """Coordinator for financial snapshots and their contract entry.
 
@@ -215,7 +258,9 @@ class FinancialsService:
         A player on loan into the club has no entry: the contract is the loan, so
         the state is locked and describes when it ends. For anyone else the typed
         text is checked against the in-game date: the state previews the expiry it
-        gives, or carries the reason it was rejected. Nothing is saved.
+        gives, or carries the reason it was rejected. A blank entry uses the
+        player's previous contract, if it is still running on that date. Nothing is
+        saved.
 
         Args:
             player_id (int): Id of the selected player.
@@ -229,49 +274,141 @@ class FinancialsService:
         on_date = self._try_parse_date(in_game_date)
         loan_expiry = player.loan_in_contract_expiry if player is not None else None
         if loan_expiry is not None:
-            text = f"On loan: contract ends {format_contract_expiry(loan_expiry)}"
-            if on_date is not None:
-                left = format_contract_remaining(
-                    contract_remaining_months(loan_expiry, on_date)
-                )
-                text += f" ({left} left)"
-            return {
-                "loan_locked": True,
-                "valid": True,
-                "expiry": loan_expiry,
-                "message": text,
-            }
+            return self._loan_state(loan_expiry, on_date)
 
         if not contract_left.strip():
-            return {
-                "loan_locked": False,
-                "valid": True,
-                "expiry": None,
-                "message": "No contract will be recorded.",
-            }
+            return self._blank_contract_state(player, on_date)
         if on_date is None:
-            return {
-                "loan_locked": False,
-                "valid": True,
-                "expiry": None,
-                "message": "Enter the in-game date to check the contract.",
-            }
+            return _contract_state(
+                message="Enter the in-game date to check the contract."
+            )
         try:
             expiry = contract_expiry_from_entry(contract_left, on_date)
         except ContractEntryError as error:
-            return {
-                "loan_locked": False,
-                "valid": False,
-                "expiry": None,
-                "message": str(error),
-            }
+            return _contract_state(valid=False, message=str(error))
         message = "" if expiry is None else describe_contract(expiry, on_date)
+        return _contract_state(expiry=expiry, message=message)
+
+    @staticmethod
+    def _loan_state(
+        loan_expiry: datetime, on_date: datetime | None
+    ) -> ContractEntryState:
+        """Describe the read-only contract of a player on loan into the club."""
+        text = f"On loan: contract ends {format_contract_expiry(loan_expiry)}"
+        if on_date is not None:
+            left = format_contract_remaining(
+                contract_remaining_months(loan_expiry, on_date)
+            )
+            text += f" ({left} left)"
+        return _contract_state(expiry=loan_expiry, message=text, loan_locked=True)
+
+    def _blank_contract_state(
+        self, player: Player | None, on_date: datetime | None
+    ) -> ContractEntryState:
+        """State for a blank contract entry: the previous contract, or none."""
+        previous = self._previous_snapshot(player, on_date)
+        if on_date is None and player is not None and player.financial_history:
+            return _contract_state(
+                message="Enter the in-game date to see which contract is used."
+            )
+        expiry = None if previous is None else previous.contract_expiry
+        if on_date is None or expiry is None:
+            return _contract_state(message="No contract will be recorded.")
+        if expiry < on_date:
+            return _contract_state(
+                valid=False,
+                message=(
+                    f"The previous contract ended on {format_contract_expiry(expiry)}. "
+                    "Enter the new contract."
+                ),
+            )
+        return _contract_state(
+            expiry=expiry,
+            carried=True,
+            message=(
+                "Blank: using the previous contract. "
+                f"{describe_contract(expiry, on_date)}"
+            ),
+        )
+
+    @staticmethod
+    def _previous_snapshot(
+        player: Player | None, on_date: datetime | None
+    ) -> FinancialSnapshot | None:
+        """Return the latest financial snapshot on or before `on_date`, or None.
+
+        Never a later one: carrying a future value into the past would be wrong.
+        """
+        if player is None or on_date is None:
+            return None
+        earlier = [s for s in player.financial_history if s.in_game_date <= on_date]
+        return max(earlier, key=lambda snapshot: snapshot.in_game_date, default=None)
+
+    def get_financial_carry_forward(
+        self, player_id: int, financial_data: FinancialEntryPayload, in_game_date: str
+    ) -> FinancialCarryForward:
+        """List the blank fields that will take the player's last entry's values.
+
+        Args:
+            player_id (int): Id of the selected player.
+            financial_data (FinancialEntryPayload): The entry as typed; blank
+                fields are None, missing or empty text.
+            in_game_date (str): The in-game date as typed.
+
+        Returns:
+            FinancialCarryForward: The fields that will be carried (with display
+                values), the required fields that cannot be, and the date of the
+                entry being carried from.
+        """
+        player = self._data_manager.find_player_by_id(player_id)
+        previous = self._previous_snapshot(player, self._try_parse_date(in_game_date))
+        _, carried, missing = self._resolve_blanks(previous, financial_data)
+
+        state = self.get_contract_entry_state(
+            player_id, financial_data.get("contract_left") or "", in_game_date
+        )
+        on_date = self._try_parse_date(in_game_date)
+        if state["carried"] and state["expiry"] is not None and on_date is not None:
+            carried.append(
+                {
+                    "key": "contract_left",
+                    "label": "Contract",
+                    "value": describe_contract(state["expiry"], on_date),
+                }
+            )
         return {
-            "loan_locked": False,
-            "valid": True,
-            "expiry": expiry,
-            "message": message,
+            "carried": carried,
+            "missing": missing,
+            "from_date": previous.in_game_date if previous is not None else None,
         }
+
+    @staticmethod
+    def _resolve_blanks(
+        previous: FinancialSnapshot | None, financial_data: FinancialEntryPayload
+    ) -> tuple[dict[str, int | str], list[CarriedFinancialField], list[str]]:
+        """Split an entry into typed values, carried fields and missing required ones.
+
+        Returns:
+            tuple: The values to save (typed ones, plus carried ones from
+                `previous`), the carried fields for display, and the labels of
+                required fields that are blank with nothing to carry.
+        """
+        values: dict[str, int | str] = {}
+        carried: list[CarriedFinancialField] = []
+        missing: list[str] = []
+        for key, label in _CARRIED_FIELDS:
+            typed = financial_data.get(key)
+            if not _is_blank(typed):
+                values[key] = cast("int | str", typed)
+            elif previous is not None:
+                value = cast("int", getattr(previous, key))
+                values[key] = value
+                carried.append(
+                    {"key": key, "label": label, "value": _display_value(key, value)}
+                )
+            elif key in _REQUIRED_FIELDS:
+                missing.append(label)
+        return values, carried, missing
 
     @staticmethod
     def _try_parse_date(text: str) -> datetime | None:
@@ -291,10 +428,10 @@ class FinancialsService:
     ) -> None:
         """Validate and persist financial details for a specific player.
 
-        Ensures core context fields are present, resolves the typed contract to an
-        expiry date (or, for a player on loan into the club, takes the loan's), then
-        delegates financial data storage to the DataManager while wrapping backend
-        failures for the UI.
+        Ensures core context fields are present, fills any blank field from the
+        player's last entry, resolves the typed contract to an expiry date (or, for
+        a player on loan into the club, takes the loan's), then delegates financial
+        data storage to the DataManager while wrapping backend failures for the UI.
 
         Args:
             player_id (int): Id of the player whose financial data is being saved.
@@ -305,9 +442,11 @@ class FinancialsService:
 
         Raises:
             IncompleteDataError: If the financial data or in-game date is missing,
-                blank, or empty.
+                blank, or empty, or a required field is blank for a player with no
+                earlier entry to take it from.
             ContractEntryError: If the typed contract does not end on 30 June or
-                31 December for that in-game date.
+                31 December for that in-game date, or the previous contract used
+                for a blank entry has already ended.
             DataPersistenceError: If the backend fails to validate or persist the
                 financial data payload.
         """
@@ -328,12 +467,16 @@ class FinancialsService:
         )
         if not state["valid"]:
             raise ContractEntryError(state["message"])
+        player = self._data_manager.find_player_by_id(player_id)
+        previous = self._previous_snapshot(player, self._try_parse_date(in_game_date))
+        values, _, missing = self._resolve_blanks(previous, financial_data)
+        if missing:
+            raise IncompleteDataError(
+                f"Cannot save: {', '.join(missing)} must be entered "
+                "(this player has no earlier financial entry to use)."
+            )
         payload = cast(
-            "FinancialDataPayload",
-            {
-                **{k: v for k, v in financial_data.items() if k != "contract_left"},
-                "contract_expiry": state["expiry"],
-            },
+            "FinancialDataPayload", {**values, "contract_expiry": state["expiry"]}
         )
 
         logger.info("Initiating financial save for player %s", player_id)

@@ -12,6 +12,7 @@ from src.exceptions import (
     DataPersistenceError,
     IncompleteDataError,
 )
+from src.schemas import FinancialSnapshot
 from src.services.app.financials_service import (
     FinancialsService,
     contract_expiry_from_entry,
@@ -302,7 +303,7 @@ def test_save_financial_data_wraps_backend_error(
     with pytest.raises(DataPersistenceError, match="Backend failed to save financial"):
         player_service.save_financial_data(
             7,
-            {"wage": 1},
+            {"wage": 1, "market_value": 2},
             "01/08/24",  # type: ignore[arg-type]
         )
 
@@ -358,6 +359,7 @@ def test_contract_state_previews_a_valid_entry(
         "valid": True,
         "expiry": datetime(2029, 6, 30),
         "message": "Expires 30 Jun 2029 (2y 9m left)",
+        "carried": False,
     }
 
 
@@ -412,3 +414,267 @@ def test_contract_state_locks_entry_for_a_loaned_in_player(
     assert state["loan_locked"] is True
     assert state["expiry"] == datetime(2026, 12, 31)
     assert state["message"] == "On loan: contract ends 31 Dec 2026 (0y 3m left)"
+
+
+# ---------------------------------------------------------------------------
+# Blank fields carried forward from the player's last entry
+# ---------------------------------------------------------------------------
+
+
+def _snapshot(
+    in_game_date: datetime,
+    *,
+    wage: int = 50_000,
+    market_value: int = 5_000_000,
+    contract_expiry: datetime | None = JUNE_30_2029,
+    release_clause: int = 20_000_000,
+    sell_on_clause: int = 10,
+) -> FinancialSnapshot:
+    return FinancialSnapshot(
+        datetime=datetime(2026, 1, 1),
+        in_game_date=in_game_date,
+        wage=wage,
+        market_value=market_value,
+        contract_expiry=contract_expiry,
+        release_clause=release_clause,
+        sell_on_clause=sell_on_clause,
+    )
+
+
+def _with_history(mock_dm: MagicMock, *snapshots: FinancialSnapshot) -> MagicMock:
+    """Make the data manager return a player with these snapshots and no loan."""
+    player = MagicMock()
+    player.loan_in_contract_expiry = None
+    player.financial_history = list(snapshots)
+    mock_dm.find_player_by_id.return_value = player
+    return player
+
+
+LAST = datetime(2026, 9, 30)
+
+
+def _saved(mock_dm: MagicMock) -> dict:
+    return mock_dm.add_financial_data.call_args.args[1]
+
+
+def test_blank_fields_take_the_last_entry(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """Only the wage is typed: everything else comes from the last snapshot."""
+    _with_history(mock_dm, _snapshot(LAST))
+
+    player_service.save_financial_data(
+        7,
+        {"wage": 60_000, "market_value": None, "contract_left": ""},
+        "30/03/27",
+    )
+
+    assert _saved(mock_dm) == {
+        "wage": 60_000,
+        "market_value": 5_000_000,
+        "release_clause": 20_000_000,
+        "sell_on_clause": 10,
+        "contract_expiry": JUNE_30_2029,
+    }
+
+
+def test_typed_zero_is_a_value_and_clears_a_clause(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """Typing 0 for a clause records 0 instead of carrying the old clause."""
+    _with_history(mock_dm, _snapshot(LAST))
+
+    player_service.save_financial_data(
+        7, {"release_clause": 0, "sell_on_clause": 0}, "30/03/27"
+    )
+
+    assert _saved(mock_dm)["release_clause"] == 0
+    assert _saved(mock_dm)["sell_on_clause"] == 0
+
+
+def test_a_typed_contract_replaces_the_previous_one(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """A typed contract is never overridden by the carried one."""
+    _with_history(mock_dm, _snapshot(LAST))
+
+    player_service.save_financial_data(7, {"contract_left": "4y 3m"}, "30/03/27")
+
+    assert _saved(mock_dm)["contract_expiry"] == datetime(2031, 6, 30)
+
+
+def test_carry_forward_lists_exactly_the_blank_fields(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """The warning names each blank field with its display value and the source date."""
+    _with_history(mock_dm, _snapshot(LAST))
+
+    carry = player_service.get_financial_carry_forward(
+        7, {"wage": 60_000, "market_value": None}, "30/03/27"
+    )
+
+    assert [(c["label"], c["value"]) for c in carry["carried"]] == [
+        ("Market Value", "5,000,000"),
+        ("Release Clause", "20,000,000"),
+        ("Sell On Clause (%)", "10%"),
+        ("Contract", "Expires 30 Jun 2029 (2y 3m left)"),
+    ]
+    assert carry["missing"] == []
+    assert carry["from_date"] == LAST
+
+
+def test_nothing_is_carried_when_everything_is_typed(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """A complete entry produces no warning."""
+    _with_history(mock_dm, _snapshot(LAST))
+
+    carry = player_service.get_financial_carry_forward(
+        7,
+        {
+            "wage": 1,
+            "market_value": 2,
+            "contract_left": "2y 3m",
+            "release_clause": 0,
+            "sell_on_clause": 0,
+        },
+        "30/03/27",
+    )
+
+    assert carry["carried"] == []
+
+
+def test_without_an_earlier_entry_wage_and_value_are_missing(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """A first entry still needs wage and market value; the rest default."""
+    _with_history(mock_dm)
+
+    carry = player_service.get_financial_carry_forward(7, {}, "30/03/27")
+
+    assert carry["carried"] == []
+    assert carry["missing"] == ["Wage", "Market Value"]
+    assert carry["from_date"] is None
+    with pytest.raises(IncompleteDataError, match="Wage, Market Value"):
+        player_service.save_financial_data(
+            7, {"wage": None, "market_value": None}, "30/03/27"
+        )
+    mock_dm.add_financial_data.assert_not_called()
+
+
+def test_first_entry_defaults_clauses_and_contract_as_before(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """With nothing to carry, blank clauses and contract are simply left out."""
+    _with_history(mock_dm)
+
+    player_service.save_financial_data(7, {"wage": 1, "market_value": 2}, "30/03/27")
+
+    assert _saved(mock_dm) == {"wage": 1, "market_value": 2, "contract_expiry": None}
+
+
+def test_entry_dated_before_the_first_snapshot_has_nothing_to_carry(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """Later values are never carried back into the past."""
+    _with_history(mock_dm, _snapshot(datetime(2027, 1, 1)))
+
+    carry = player_service.get_financial_carry_forward(7, {}, "30/09/26")
+
+    assert carry["carried"] == []
+    assert carry["missing"] == ["Wage", "Market Value"]
+
+
+def test_back_dated_entry_uses_the_snapshot_on_or_before_its_date(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """With two snapshots, the one before the entered date is carried."""
+    _with_history(
+        mock_dm,
+        _snapshot(datetime(2026, 9, 30), wage=50_000),
+        _snapshot(datetime(2027, 3, 1), wage=90_000),
+    )
+
+    player_service.save_financial_data(7, {"market_value": 1}, "01/12/26")
+
+    assert _saved(mock_dm)["wage"] == 50_000
+
+
+def test_previous_contract_that_has_ended_blocks_a_blank_contract(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """Carrying an expired contract would record a contract that no longer exists."""
+    _with_history(mock_dm, _snapshot(LAST, contract_expiry=datetime(2027, 6, 30)))
+
+    state = player_service.get_contract_entry_state(7, "", "02/07/27")
+    assert state["valid"] is False
+    assert "ended on 30 Jun 2027" in state["message"]
+    with pytest.raises(ContractEntryError, match="Enter the new contract"):
+        player_service.save_financial_data(7, {"wage": 1}, "02/07/27")
+    mock_dm.add_financial_data.assert_not_called()
+
+
+def test_previous_contract_is_still_running_on_its_last_day(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """On the expiry date itself the contract can still be carried."""
+    _with_history(mock_dm, _snapshot(LAST, contract_expiry=datetime(2027, 6, 30)))
+
+    state = player_service.get_contract_entry_state(7, "", "30/06/27")
+
+    assert state["valid"] is True
+    assert state["carried"] is True
+
+
+def test_no_contract_on_the_last_entry_stays_no_contract(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """A blank contract after an entry with none records none, with no warning line."""
+    _with_history(mock_dm, _snapshot(LAST, contract_expiry=None))
+
+    state = player_service.get_contract_entry_state(7, "", "30/03/27")
+    carry = player_service.get_financial_carry_forward(7, {}, "30/03/27")
+
+    assert state["carried"] is False
+    assert state["expiry"] is None
+    assert all(item["key"] != "contract_left" for item in carry["carried"])
+
+
+def test_blank_contract_state_previews_the_previous_contract(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """The live preview says which contract a blank entry will use."""
+    _with_history(mock_dm, _snapshot(LAST))
+
+    state = player_service.get_contract_entry_state(7, "", "30/03/27")
+
+    assert state["carried"] is True
+    assert state["expiry"] == JUNE_30_2029
+    assert state["message"] == (
+        "Blank: using the previous contract. Expires 30 Jun 2029 (2y 3m left)"
+    )
+
+
+def test_blank_contract_with_history_but_no_date_waits_for_the_date(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """Without an in-game date the previous contract can't be chosen yet."""
+    _with_history(mock_dm, _snapshot(LAST))
+
+    state = player_service.get_contract_entry_state(7, "", "")
+
+    assert state["valid"] is True
+    assert state["carried"] is False
+    assert "Enter the in-game date" in state["message"]
+
+
+def test_a_loaned_in_players_contract_is_not_carried(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """The loan decides the contract; the previous snapshot's is ignored."""
+    player = _with_history(mock_dm, _snapshot(LAST))
+    player.loan_in_contract_expiry = datetime(2027, 6, 30)
+
+    carry = player_service.get_financial_carry_forward(7, {}, "30/03/27")
+
+    assert all(item["key"] != "contract_left" for item in carry["carried"])

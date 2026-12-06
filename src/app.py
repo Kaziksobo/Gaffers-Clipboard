@@ -34,6 +34,7 @@ from src.contracts.backend import (
     CareerMetadataUpdate,
     ContractEntryState,
     DisplayRows,
+    FinancialCarryForward,
     FinancialEntryPayload,
     InjuryDataPayload,
     MatchOverviewPayload,
@@ -922,6 +923,30 @@ class App(ctk.CTk):
             player_id, contract_left, in_game_date
         )
 
+    def get_financial_carry_forward(
+        self, player_id: int, financial_data: FinancialEntryPayload, in_game_date: str
+    ) -> FinancialCarryForward:
+        """List the blank financial fields that will use the player's last entry.
+
+        Delegates to `FinancialsService.get_financial_carry_forward`. Every field
+        of an entry may be left blank; for a player with an earlier entry on or
+        before the in-game date the blank ones take that entry's values, and the
+        form warns before saving. Required fields that are blank for a player with
+        no earlier entry are reported as missing.
+
+        Args:
+            player_id (int): The id of the selected player.
+            financial_data (FinancialEntryPayload): The entry as typed.
+            in_game_date (str): The in-game date as typed.
+
+        Returns:
+            FinancialCarryForward: The carried fields, the missing required fields
+                and the date of the entry carried from.
+        """
+        return self._financials_service.get_financial_carry_forward(
+            player_id, financial_data, in_game_date
+        )
+
     def save_financial_data(
         self,
         player_id: int,
@@ -940,7 +965,8 @@ class App(ctk.CTk):
         Args:
             player_id (int): The id of the player.
             financial_data (FinancialEntryPayload): Structured payload containing wage,
-                                                    value, and the contract as typed.
+                                                    value, and the contract as typed;
+                                                    blank fields use the last entry.
             in_game_date (str): The EA FC in-game date the financial change occurred.
 
         Raises:

@@ -16,6 +16,7 @@ from src.contracts.analytics import PlayerForm
 from src.contracts.backend import (
     ContractEntryState,
     DisplayRows,
+    FinancialCarryForward,
     FinancialEntryPayload,
     InjuryDataPayload,
     MatchOverviewPayload,
@@ -246,6 +247,11 @@ class FinancialSaveControllerProtocol(Protocol):
         self, player_id: int, contract_left: str, in_game_date: str
     ) -> ContractEntryState:
         """Return the contract entry preview, rejection or loan description."""
+
+    def get_financial_carry_forward(
+        self, player_id: int, financial_data: FinancialEntryPayload, in_game_date: str
+    ) -> FinancialCarryForward:
+        """Return the blank fields that will use the player's last entry."""
 
 
 @runtime_checkable

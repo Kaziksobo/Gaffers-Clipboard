@@ -154,7 +154,7 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
 
         # The contract preview line sits in its own row right under the contract entry
         contract_row = [key for key, _ in self.stat_definitions].index("contract_left")
-        for i in range(len(self.stat_definitions) + 1):
+        for i in range(len(self.stat_definitions) + 2):
             self.financial_frame.grid_rowconfigure(i, weight=1)
 
         for i, (key, label) in enumerate(self.stat_definitions):
@@ -180,6 +180,24 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
         )
         self._contract_preview_default_colour = self.contract_preview_label.cget(
             "text_color"
+        )
+
+        self.blank_hint_label = ctk.CTkLabel(
+            self.financial_frame,
+            text=(
+                "Leave a field blank to keep its value from the player's last update."
+            ),
+            font=self.fonts["body"],
+            justify="left",
+            wraplength=520,
+        )
+        self.blank_hint_label.grid(
+            row=len(self.stat_definitions) + 1,
+            column=1,
+            columnspan=2,
+            sticky="w",
+            padx=5,
+            pady=(5, 0),
         )
 
         # Re-check the contract whenever what it depends on changes
@@ -274,8 +292,10 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
 
         This method is the submit pipeline for the frame. It resolves the
         selected player identity, normalizes currency-style text into integer
-        values, validates required fields, applies defaults for optional
-        financial fields, and validates the in-game date.
+        values, validates the typed values and the in-game date, and checks the
+        contract. Fields left blank are not an error: they take the player's last
+        update, after a warning that lists them (or, for a player with no earlier
+        update, wage and market value are reported as missing).
 
         Once all checks pass, it delegates persistence to the controller,
         reports success to the user, and navigates back to the player library.
@@ -304,25 +324,7 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
             if key != "contract_left"
         }
 
-        required_keys: list[str] = ["wage", "market_value"]
-        key_to_label: dict[str, str] = {
-            key: label
-            for key, label in self.stat_definitions
-            if key not in ["contract_left", "release_clause", "sell_on_clause"]
-        }
-        if not self.check_missing_fields(
-            ui_data,
-            key_to_label=key_to_label,
-            required_keys=required_keys,
-            zero_invalid_keys=required_keys,
-        ):
-            return
-
-        for field in ["release_clause", "sell_on_clause"]:
-            if ui_data[field] is None:
-                ui_data[field] = 0
-
-        if not self._validate_financial_schema_bounds(ui_data):
+        if not self._validate_typed_values(ui_data):
             return
 
         in_game_date: str = self.in_game_date_entry.get().strip()
@@ -343,16 +345,17 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
             )
             return
 
-        wage, market_value = ui_data["wage"], ui_data["market_value"]
-        if wage is None or market_value is None:
-            return  # check_missing_fields already reported these
+        # Any field left blank takes the player's last entry, once the user agrees
         payload: FinancialEntryPayload = {
-            "wage": wage,
-            "market_value": market_value,
+            "wage": ui_data["wage"],
+            "market_value": ui_data["market_value"],
             "contract_left": self.data_vars["contract_left"].get().strip(),
             "release_clause": ui_data["release_clause"],
             "sell_on_clause": ui_data["sell_on_clause"],
         }
+        if not self._confirm_carried_values(player["id"], payload, in_game_date):
+            return
+
         try:
             logger.info(
                 f"Validation passed. Saving financial data for {player['label']}."
@@ -371,6 +374,80 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
             self.show_error(
                 "Error Saving Data", f"An error occurred: {e!s}\n\nPlease try again."
             )
+
+    def _validate_typed_values(self, ui_data: dict[str, int | None]) -> bool:
+        """Check the values the user typed; blank fields are left for the carry-over.
+
+        A typed 0 is refused for wage and market value (leave them blank to keep
+        the last entry's value), and every typed value must be within the
+        schema's bounds.
+
+        Args:
+            ui_data (dict[str, int | None]): Normalized values, None where blank.
+
+        Returns:
+            bool: True when every typed value is acceptable.
+        """
+        zero_labels = [
+            label
+            for key, label in self.stat_definitions
+            if key in ("wage", "market_value") and ui_data.get(key) == 0
+        ]
+        if zero_labels:
+            self.show_warning(
+                title="Invalid Financial Values",
+                message=(
+                    f"{' and '.join(zero_labels)} can't be 0. Leave a field blank "
+                    "to keep its value from the last update."
+                ),
+            )
+            return False
+        return self._validate_financial_schema_bounds(ui_data)
+
+    def _confirm_carried_values(
+        self, player_id: int, payload: FinancialEntryPayload, in_game_date: str
+    ) -> bool:
+        """Report missing required fields, or warn about blanks that will carry over.
+
+        Args:
+            player_id (int): The selected player's id.
+            payload (FinancialEntryPayload): The entry as typed.
+            in_game_date (str): The validated in-game date.
+
+        Returns:
+            bool: True to go ahead and save; False when a required field is missing
+                or the user chose to go back.
+        """
+        carry = self.controller.get_financial_carry_forward(
+            player_id, payload, in_game_date
+        )
+        if carry["missing"]:
+            self.show_warning(
+                title="Missing Information",
+                message=(
+                    "The following required fields are missing: "
+                    f"{', '.join(carry['missing'])}. This player has no earlier "
+                    "financial update to take them from."
+                ),
+            )
+            return False
+        if not carry["carried"]:
+            return True
+
+        lines = "\n".join(
+            f"- {item['label']}: {item['value']}" for item in carry["carried"]
+        )
+        from_date = carry["from_date"]
+        source = f" (from {from_date:%d/%m/%y})" if from_date is not None else ""
+        choice = self.show_warning(
+            title="Using Previous Values",
+            message=(
+                "These fields were left blank, so the last financial update"
+                f"{source} will be used:\n\n{lines}"
+            ),
+            options=["Save with these values", "Go back"],
+        )
+        return choice == "Save with these values"
 
     def _validate_financial_schema_bounds(self, ui_data: dict[str, int | None]) -> bool:
         """Hard-validate financial values against schema-backed bounds.

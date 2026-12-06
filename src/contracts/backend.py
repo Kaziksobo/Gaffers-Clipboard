@@ -160,16 +160,45 @@ class FinancialEntryPayload(TypedDict):
     """Financial values as entered on the Add Financials form.
 
     Same as `FinancialDataPayload`, except the contract is the text the user typed
-    (e.g. `2y 9m`); the app resolves it to an expiry date against the in-game date.
-    `contract_left` is ignored for a player on loan into the club, whose contract
-    comes from the loan.
+    (e.g. `2y 9m`; the app resolves it to an expiry date against the in-game date)
+    and every field may be left blank (None or missing). For a player with an
+    earlier financial entry a blank field takes that entry's value; see
+    `FinancialCarryForward`. `contract_left` is ignored for a player on loan into
+    the club, whose contract comes from the loan.
     """
 
-    wage: FinancialNumericInput
-    market_value: FinancialNumericInput
+    wage: NotRequired[FinancialNumericInput | None]
+    market_value: NotRequired[FinancialNumericInput | None]
     contract_left: NotRequired[str | None]
     release_clause: NotRequired[FinancialNumericInput | None]
     sell_on_clause: NotRequired[FinancialNumericInput | None]
+
+
+class CarriedFinancialField(TypedDict):
+    """One blank field that will take its value from the player's last entry.
+
+    `label` is the form's name for the field and `value` the value to be used,
+    already formatted for display (e.g. `50,000` or `Expires 30 Jun 2029 (1y 8m
+    left)`).
+    """
+
+    key: str
+    label: str
+    value: str
+
+
+class FinancialCarryForward(TypedDict):
+    """What a financial entry's blank fields resolve to, for the form's warning.
+
+    `carried` lists the blank fields that will use the player's last entry, which
+    was dated `from_date`. `missing` names the required fields that are blank and
+    cannot be carried because the player has no earlier entry on or before the
+    in-game date.
+    """
+
+    carried: list[CarriedFinancialField]
+    missing: list[str]
+    from_date: datetime | None
 
 
 class ContractEntryState(TypedDict):
@@ -179,12 +208,15 @@ class ContractEntryState(TypedDict):
     loan, so there is nothing to type and `message` describes it. Otherwise
     `message` previews the expiry the typed text gives, or says why it was
     rejected (`valid` False). `expiry` is set whenever one could be worked out.
+    `carried` is True when the entry was left blank and the player's previous
+    contract is used.
     """
 
     loan_locked: bool
     valid: bool
     expiry: datetime | None
     message: str
+    carried: bool
 
 
 class InjuryDataPayload(TypedDict):

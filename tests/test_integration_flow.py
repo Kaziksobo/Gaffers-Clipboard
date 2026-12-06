@@ -4,6 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 from src.data_manager import DataManager
+from src.services.app.financials_service import FinancialsService
 from src.services.app.match_service import MatchService
 
 
@@ -139,3 +140,55 @@ def test_match_service_saves_match_without_ocr(
     reloaded = DataManager(project_root=loaded_data_manager.project_root)
     assert reloaded.load_career("Valencia CF") is True
     assert len(reloaded.matches) == 1
+
+
+def test_blank_financial_fields_carry_forward_and_persist(
+    loaded_data_manager: DataManager,
+) -> None:
+    """A wage-only update keeps everything else from the last snapshot on disk."""
+    player_id = loaded_data_manager.add_or_update_player(
+        player_ui_data={
+            "name": "Giorgi Mamardashvili",
+            "age": 23,
+            "height": "6'6\"",
+            "weight": 197,
+            "country": "Georgia",
+            "in_game_date": "01/08/24",
+            "diving": 80,
+            "handling": 79,
+            "kicking": 78,
+            "reflexes": 82,
+            "positioning": 77,
+        },
+        position="GK",
+        in_game_date="01/08/24",
+        is_gk=True,
+    )
+    service = FinancialsService(loaded_data_manager)
+    service.save_financial_data(
+        player_id,
+        {
+            "wage": 50_000,
+            "market_value": 25_000_000,
+            "contract_left": "3y 10m",
+            "release_clause": 40_000_000,
+            "sell_on_clause": 15,
+        },
+        "01/08/24",
+    )
+
+    service.save_financial_data(
+        player_id,
+        {"wage": 80_000, "market_value": None, "contract_left": ""},
+        "01/02/25",
+    )
+
+    loaded_data_manager.refresh_players()
+    player = loaded_data_manager.find_player_by_id(player_id)
+    assert player is not None
+    first, second = sorted(player.financial_history, key=lambda s: s.in_game_date)
+    assert second.wage == 80_000
+    assert second.market_value == first.market_value == 25_000_000
+    assert second.contract_expiry == first.contract_expiry == datetime(2028, 6, 30)
+    assert second.release_clause == 40_000_000
+    assert second.sell_on_clause == 15
