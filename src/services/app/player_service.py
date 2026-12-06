@@ -3,7 +3,7 @@ PlayerService - controller-facing player workflow operations.
 
 This module defines PlayerService, a thin service layer over DataManager for
 creating and updating player records and handling related lifecycle actions
-(financial updates, sales, loans, injuries, and read-only player lookups).
+(sales, loans, injuries, and read-only player lookups).
 
 The service performs lightweight context validation before write operations,
 delegates persistence and retrieval to DataManager, and wraps backend failures
@@ -29,7 +29,6 @@ from collections.abc import Callable
 from datetime import datetime
 
 from src.contracts.backend import (
-    FinancialDataPayload,
     InjuryDataPayload,
     PlayerAttributePayload,
     PlayerBioDict,
@@ -51,7 +50,7 @@ class PlayerService:
     """High-level coordinator for player-related actions and data persistence.
 
     Provides validation, error handling, and routing between the UI layer and
-    the underlying data manager for player records, contracts, and status changes.
+    the underlying data manager for player records and status changes.
 
     """
 
@@ -126,60 +125,6 @@ class PlayerService:
             )
             raise DataPersistenceError(
                 f"Failed to save player data to the database: {e}"
-            ) from e
-
-    def save_financial_data(
-        self,
-        player_id: int,
-        financial_data: FinancialDataPayload,
-        in_game_date: str,
-    ) -> None:
-        """Validate and persist financial details for a specific player.
-
-        Ensures core context fields are present, then delegates financial data
-        storage to the DataManager while wrapping backend failures for the UI.
-
-        Args:
-            player_id (int): Id of the player whose financial data is being saved.
-            financial_data (FinancialDataPayload): Dictionary of financial
-                fields captured from the UI (e.g., wage, value, contract
-                length).
-            in_game_date (str): In-game date associated with this financial snapshot.
-
-        Raises:
-            IncompleteDataError: If the financial data or in-game date is missing,
-                blank, or empty.
-            DataPersistenceError: If the backend fails to validate or persist the
-                financial data payload.
-        """
-        # Validate critical context before hitting the DataManager
-        if not financial_data:
-            logger.error(
-                "Financial save aborted: No data provided for player %s.",
-                player_id,
-            )
-            raise IncompleteDataError("Cannot save: Financial data fields are empty.")
-
-        if not in_game_date or not in_game_date.strip():
-            logger.error("Financial save aborted: In-game date is missing.")
-            raise IncompleteDataError("Cannot save: In-game date is required.")
-
-        logger.info("Initiating financial save for player %s", player_id)
-        try:
-            self._data_manager.add_financial_data(
-                player_id,
-                financial_data,
-                in_game_date,
-            )
-        except Exception as e:
-            logger.error(
-                "Failed to persist financial data for player %s: %s",
-                player_id,
-                e,
-                exc_info=True,
-            )
-            raise DataPersistenceError(
-                f"Backend failed to save financial data: {e}"
             ) from e
 
     def add_injury_record(
@@ -680,43 +625,6 @@ class PlayerService:
         if player is None or player.current_attributes is None:
             return None
         return player.current_attributes.in_game_date
-
-    def has_financial_data(self, player_id: int) -> bool:
-        """Return whether a player has at least one financial snapshot.
-
-        Args:
-            player_id (int): Id of the player to look up.
-
-        Returns:
-            bool: True if the player has financial history; False if they have
-            none or do not exist.
-        """
-        player = self._data_manager.find_player_by_id(player_id)
-        return player is not None and player.current_financials is not None
-
-    def get_last_financial_reference_date(self, player_id: int) -> datetime | None:
-        """Return the best available reference date for a new financial snapshot.
-
-        Prefers the player's most recent financial snapshot date. Falls back to
-        their most recent attribute snapshot date if no financial history
-        exists yet, since a player can't have financial data before they
-        existed in the save.
-
-        Args:
-            player_id (int): Id of the player to look up.
-
-        Returns:
-            datetime | None: The reference in-game date, or None if the player
-            doesn't exist or has neither financial nor attribute history yet.
-        """
-        player = self._data_manager.find_player_by_id(player_id)
-        if player is None:
-            return None
-        if player.current_financials is not None:
-            return player.current_financials.in_game_date
-        if player.current_attributes is not None:
-            return player.current_attributes.in_game_date
-        return None
 
     def get_injury_date_floor(self, player_id: int) -> datetime | None:
         """Return the earliest plausible in-game date for a new injury record.

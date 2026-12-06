@@ -10,13 +10,12 @@ import logging
 
 import customtkinter as ctk
 
+from src.contracts.backend import FinancialEntryPayload
 from src.contracts.ui import (
     AddFinancialFrameControllerProtocol,
     BaseViewThemeProtocol,
 )
 from src.schemas import (
-    FINANCIAL_CONTRACT_LENGTH_MAX,
-    FINANCIAL_CONTRACT_LENGTH_MIN,
     FINANCIAL_MIN_VALUE,
     FINANCIAL_SELL_ON_CLAUSE_MAX,
     FINANCIAL_SELL_ON_CLAUSE_MIN,
@@ -67,12 +66,13 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
         self.stat_definitions: list[tuple[str, str]] = [
             ("wage", "Wage"),
             ("market_value", "Market Value"),
-            ("contract_length", "Contract Length (years)"),
+            ("contract_left", "Contract Left (e.g. 2y 9m)"),
             ("release_clause", "Release Clause"),
             ("sell_on_clause", "Sell On Clause (%)"),
         ]
 
         self._setup_ui()
+        self._refresh_contract_state()
 
     def _setup_ui(self) -> None:
         """Construct and arrange widgets for the financial update workflow.
@@ -134,11 +134,12 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
             font=self.fonts["body"],
         )
         self.in_game_date_label.grid(row=1, column=1, padx=(20, 0), sticky="w")
+        self.in_game_date_var = ctk.StringVar(value="")
         self.in_game_date_entry = ctk.CTkEntry(
             self.in_game_date_frame,
             font=self.fonts["body"],
             width=200,
-            placeholder_text="dd/mm/yy",
+            textvariable=self.in_game_date_var,
         )
         self.in_game_date_entry.grid(row=1, column=2, padx=(20, 0), sticky="e")
 
@@ -151,17 +152,43 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
         self.financial_frame.grid_columnconfigure(2, weight=0)
         self.financial_frame.grid_columnconfigure(3, weight=1)
 
-        for i in range(len(self.stat_definitions)):
+        # The contract preview line sits in its own row right under the contract entry
+        contract_row = [key for key, _ in self.stat_definitions].index("contract_left")
+        for i in range(len(self.stat_definitions) + 1):
             self.financial_frame.grid_rowconfigure(i, weight=1)
 
         for i, (key, label) in enumerate(self.stat_definitions):
-            self.create_data_row(
+            entry = self.create_data_row(
                 parent_widget=self.financial_frame,
-                index=i,
+                index=i if i <= contract_row else i + 1,
                 stat_key=key,
                 stat_label=label,
                 target_dict=self.data_vars,
             )
+            if key == "contract_left":
+                self.contract_entry = entry
+
+        self.contract_preview_label = ctk.CTkLabel(
+            self.financial_frame,
+            text="",
+            font=self.fonts["body"],
+            justify="left",
+            wraplength=520,
+        )
+        self.contract_preview_label.grid(
+            row=contract_row + 1, column=1, columnspan=2, sticky="w", padx=5
+        )
+        self._contract_preview_default_colour = self.contract_preview_label.cget(
+            "text_color"
+        )
+
+        # Re-check the contract whenever what it depends on changes
+        for var in (
+            self.data_vars["contract_left"],
+            self.in_game_date_var,
+            self.player_dropdown_var,
+        ):
+            var.trace_add("write", self._refresh_contract_state)
 
         # Done Button
         self.done_button = ctk.CTkButton(
@@ -199,7 +226,48 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
                 break
 
         self.in_game_date_entry.delete(0, "end")
-        self.in_game_date_entry.configure(placeholder_text="dd/mm/yy")
+        self._refresh_contract_state()
+
+    def _refresh_contract_state(self, *_: object) -> None:
+        """Show the contract preview or rejection, and lock the entry on a loan-in.
+
+        The controller decides what the typed contract means for the selected
+        player and in-game date; this only displays it. A player on loan into the
+        club has no contract to type (it is the loan), so the entry is disabled.
+        """
+        contract_var = self.data_vars["contract_left"]
+        player = self.resolve_selected_player(self.player_dropdown_var.get())
+        if player is None:
+            self.contract_entry.configure(state="normal")
+            self._set_contract_preview("", None)
+            return
+
+        state = self.controller.get_contract_entry_state(
+            player["id"], contract_var.get(), self.in_game_date_var.get()
+        )
+        if state["loan_locked"]:
+            if contract_var.get():
+                contract_var.set("")
+            self.contract_entry.configure(state="disabled")
+        else:
+            self.contract_entry.configure(state="normal")
+
+        colours = self.theme.semantic_colors
+        if not state["valid"]:
+            colour: str | None = colours.error
+        elif state["loan_locked"]:
+            colour = colours.info
+        elif state["expiry"] is not None:
+            colour = colours.success
+        else:
+            colour = None
+        self._set_contract_preview(state["message"], colour)
+
+    def _set_contract_preview(self, message: str, colour: str | None) -> None:
+        """Set the preview line's text and colour (None = the normal text colour)."""
+        self.contract_preview_label.configure(
+            text=message, text_color=colour or self._contract_preview_default_colour
+        )
 
     def _on_done_button_press(self) -> None:
         """Handle Save Financials button clicks.
@@ -233,13 +301,14 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
                 .strip()
             )
             for key, var in self.data_vars.items()
+            if key != "contract_left"
         }
 
         required_keys: list[str] = ["wage", "market_value"]
         key_to_label: dict[str, str] = {
             key: label
             for key, label in self.stat_definitions
-            if key not in ["contract_length", "release_clause", "sell_on_clause"]
+            if key not in ["contract_left", "release_clause", "sell_on_clause"]
         }
         if not self.check_missing_fields(
             ui_data,
@@ -249,7 +318,7 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
         ):
             return
 
-        for field in ["contract_length", "release_clause", "sell_on_clause"]:
+        for field in ["release_clause", "sell_on_clause"]:
             if ui_data[field] is None:
                 ui_data[field] = 0
 
@@ -265,11 +334,30 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
         ):
             return
 
+        contract_state = self.controller.get_contract_entry_state(
+            player["id"], self.data_vars["contract_left"].get(), in_game_date
+        )
+        if not contract_state["valid"]:
+            self.show_warning(
+                title="Invalid Contract", message=contract_state["message"]
+            )
+            return
+
+        wage, market_value = ui_data["wage"], ui_data["market_value"]
+        if wage is None or market_value is None:
+            return  # check_missing_fields already reported these
+        payload: FinancialEntryPayload = {
+            "wage": wage,
+            "market_value": market_value,
+            "contract_left": self.data_vars["contract_left"].get().strip(),
+            "release_clause": ui_data["release_clause"],
+            "sell_on_clause": ui_data["sell_on_clause"],
+        }
         try:
             logger.info(
                 f"Validation passed. Saving financial data for {player['label']}."
             )
-            self.controller.save_financial_data(player["id"], ui_data, in_game_date)
+            self.controller.save_financial_data(player["id"], payload, in_game_date)
             self.show_success(
                 "Data Saved",
                 f"Financial details for {player['label']} updated successfully.",
@@ -302,18 +390,6 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
         market_value: int | None = ui_data.get("market_value")
         if market_value is not None and market_value < FINANCIAL_MIN_VALUE:
             violations.append(f"Market Value must be at least {FINANCIAL_MIN_VALUE}.")
-
-        contract_length: int | None = ui_data.get("contract_length")
-        if contract_length is not None and not (
-            FINANCIAL_CONTRACT_LENGTH_MIN
-            <= contract_length
-            <= FINANCIAL_CONTRACT_LENGTH_MAX
-        ):
-            violations.append(
-                "Contract Length (years) must be between "
-                f"{FINANCIAL_CONTRACT_LENGTH_MIN} and "
-                f"{FINANCIAL_CONTRACT_LENGTH_MAX}."
-            )
 
         release_clause: int | None = ui_data.get("release_clause")
         if release_clause is not None and release_clause < FINANCIAL_MIN_VALUE:

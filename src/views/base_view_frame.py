@@ -474,7 +474,7 @@ class BaseViewFrame(ctk.CTkFrame):
         label_col: int = 1,
         entry_col: int = 2,
         entry_width: int = 140,
-    ) -> None:
+    ) -> ctk.CTkEntry:
         """Create a row in the UI for a specific stat, with a label and entry field.
 
         Creates and grids a label plus a bound entry widget, then stores the
@@ -491,6 +491,9 @@ class BaseViewFrame(ctk.CTkFrame):
             label_col (int): Grid column for the label. Defaults to 1.
             entry_col (int): Grid column for the entry. Defaults to 2.
             entry_width (int): Entry width in pixels. Defaults to 140.
+
+        Returns:
+            ctk.CTkEntry: The created entry, for callers that need to configure it.
         """
         label = ctk.CTkLabel(parent_widget, text=stat_label, font=self.fonts["body"])
         label.grid(row=index, column=label_col, sticky="w", padx=5, pady=5)
@@ -504,6 +507,7 @@ class BaseViewFrame(ctk.CTkFrame):
             font=self.fonts["body"],
         )
         entry.grid(row=index, column=entry_col, sticky="ew", pady=5, padx=5)
+        return entry
 
     # --- Validation Helpers ---
     def check_missing_fields(

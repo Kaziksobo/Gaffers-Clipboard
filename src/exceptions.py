@@ -107,6 +107,10 @@ class DuplicateRecordError(DataError):
     pass
 
 
+class ContractEntryError(ValueError):
+    """Raised when typed contract text cannot be turned into a valid expiry date."""
+
+
 class DataDiscrepancyError(Exception):
     """Raised when player performance sums do not match the overview totals."""
 

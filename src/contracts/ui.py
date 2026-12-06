@@ -14,8 +14,9 @@ import customtkinter as ctk
 
 from src.contracts.analytics import PlayerForm
 from src.contracts.backend import (
+    ContractEntryState,
     DisplayRows,
-    FinancialDataPayload,
+    FinancialEntryPayload,
     InjuryDataPayload,
     MatchOverviewPayload,
     OCRStatsResult,
@@ -236,10 +237,15 @@ class FinancialSaveControllerProtocol(Protocol):
     def save_financial_data(
         self,
         player_id: int,
-        financial_data: FinancialDataPayload,
+        financial_data: FinancialEntryPayload,
         in_game_date: str,
     ) -> None:
         """Persist financial data for the selected player."""
+
+    def get_contract_entry_state(
+        self, player_id: int, contract_left: str, in_game_date: str
+    ) -> ContractEntryState:
+        """Return the contract entry preview, rejection or loan description."""
 
 
 @runtime_checkable

@@ -110,65 +110,6 @@ def test_save_player_wraps_unexpected_error_as_persistence_error(
 
 
 # ---------------------------------------------------------------------------
-# save_financial_data
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("financial_data", "in_game_date", "expected_msg"),
-    [
-        ({}, "01/08/24", "Financial data fields are empty"),
-        ({"wage": 50000}, "", "In-game date is required"),
-        ({"wage": 50000}, "   ", "In-game date is required"),
-    ],
-)
-def test_save_financial_data_rejects_incomplete_input(
-    financial_data: dict[str, int],
-    in_game_date: str,
-    expected_msg: str,
-    player_service: PlayerService,
-) -> None:
-    """save_financial_data raises IncompleteDataError for any missing required field."""
-    with pytest.raises(IncompleteDataError, match=expected_msg):
-        player_service.save_financial_data(
-            7,
-            financial_data,
-            in_game_date,  # type: ignore[arg-type]
-        )
-
-
-def test_save_financial_data_delegates_on_valid_input(
-    player_service: PlayerService,
-    mock_dm: MagicMock,
-) -> None:
-    """save_financial_data delegates to DataManager when all fields are present."""
-    payload = {"wage": 50000, "market_value": 5000000}
-
-    player_service.save_financial_data(
-        7,
-        payload,
-        "01/08/24",  # type: ignore[arg-type]
-    )
-
-    mock_dm.add_financial_data.assert_called_once_with(7, payload, "01/08/24")
-
-
-def test_save_financial_data_wraps_backend_error(
-    player_service: PlayerService,
-    mock_dm: MagicMock,
-) -> None:
-    """save_financial_data wraps a DataManager failure in DataPersistenceError."""
-    mock_dm.add_financial_data.side_effect = RuntimeError("oops")
-
-    with pytest.raises(DataPersistenceError, match="Backend failed to save financial"):
-        player_service.save_financial_data(
-            7,
-            {"wage": 1},
-            "01/08/24",  # type: ignore[arg-type]
-        )
-
-
-# ---------------------------------------------------------------------------
 # add_injury_record
 # ---------------------------------------------------------------------------
 
@@ -643,39 +584,6 @@ def test_get_player_bio_returns_populated_bio_dict(
         "country": "England",
         "positions": ["RW", "LW"],
     }
-
-
-# ---------------------------------------------------------------------------
-# has_financial_data
-# ---------------------------------------------------------------------------
-
-
-def test_has_financial_data_true_when_snapshot_exists(
-    player_service: PlayerService, mock_dm: MagicMock
-) -> None:
-    """A player with a current financial snapshot reports True."""
-    player = _mock_player("A")
-    player.current_financials = MagicMock()
-    mock_dm.find_player_by_id.return_value = player
-    assert player_service.has_financial_data(1) is True
-
-
-def test_has_financial_data_false_without_snapshot(
-    player_service: PlayerService, mock_dm: MagicMock
-) -> None:
-    """A player with no financial history reports False."""
-    player = _mock_player("A")
-    player.current_financials = None
-    mock_dm.find_player_by_id.return_value = player
-    assert player_service.has_financial_data(1) is False
-
-
-def test_has_financial_data_false_for_unknown_player(
-    player_service: PlayerService, mock_dm: MagicMock
-) -> None:
-    """An unknown player reports False."""
-    mock_dm.find_player_by_id.return_value = None
-    assert player_service.has_financial_data(99) is False
 
 
 # ---------------------------------------------------------------------------

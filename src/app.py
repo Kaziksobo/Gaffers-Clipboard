@@ -32,8 +32,9 @@ from src.contracts.backend import (
     BufferedMatch,
     BufferedPlayer,
     CareerMetadataUpdate,
+    ContractEntryState,
     DisplayRows,
-    FinancialDataPayload,
+    FinancialEntryPayload,
     InjuryDataPayload,
     MatchOverviewPayload,
     MatchStatsPayload,
@@ -161,6 +162,7 @@ class App(ctk.CTk):
         self._ocr_service = app_services.OCRService(project_root=App.PROJECT_ROOT)
         self._buffer_service = app_services.BufferService()
         self._player_service = app_services.PlayerService(self._data_manager)
+        self._financials_service = app_services.FinancialsService(self._data_manager)
         self._career_service = app_services.CareerService(self._data_manager)
         self._match_service = app_services.MatchService(self._data_manager)
 
@@ -553,7 +555,7 @@ class App(ctk.CTk):
 
         Prefers the player's most recent financial snapshot date, falling back
         to their most recent attribute snapshot date. Delegates to
-        `PlayerService.get_last_financial_reference_date`.
+        `FinancialsService.get_last_financial_reference_date`.
 
         Args:
             player_id (int): The id of the player to look up.
@@ -562,7 +564,7 @@ class App(ctk.CTk):
             datetime | None: The reference in-game date, or None if the player
             doesn't exist or has no financial or attribute history yet.
         """
-        return self._player_service.get_last_financial_reference_date(player_id)
+        return self._financials_service.get_last_financial_reference_date(player_id)
 
     def get_injury_date_floor(self, player_id: int) -> datetime | None:
         """Retrieve the earliest plausible in-game date for a new injury record.
@@ -841,7 +843,7 @@ class App(ctk.CTk):
             bool: True if the player has financial history; False if they have
             none or do not exist.
         """
-        return self._player_service.has_financial_data(player_id)
+        return self._financials_service.has_financial_data(player_id)
 
     def queue_financial_player(self, player_id: int | None) -> None:
         """Remember a player for the financial page to pre-select on next show.
@@ -897,10 +899,33 @@ class App(ctk.CTk):
 
     # --- Player status and events workflow ---
 
+    def get_contract_entry_state(
+        self, player_id: int, contract_left: str, in_game_date: str
+    ) -> ContractEntryState:
+        """Preview or reject a typed contract for the Add Financials form.
+
+        Delegates to `FinancialsService.get_contract_entry_state`. A player on loan
+        into the club is locked: the contract is the loan, so nothing is typed.
+        Otherwise the typed text must give a contract end date (30 June or
+        31 December) for the in-game date, and the state previews that expiry or
+        explains why it was rejected.
+
+        Args:
+            player_id (int): The id of the selected player.
+            contract_left (str): Contract text as typed, e.g. `2y 9m`.
+            in_game_date (str): The in-game date as typed.
+
+        Returns:
+            ContractEntryState: What the form should display.
+        """
+        return self._financials_service.get_contract_entry_state(
+            player_id, contract_left, in_game_date
+        )
+
     def save_financial_data(
         self,
         player_id: int,
-        financial_data: FinancialDataPayload,
+        financial_data: FinancialEntryPayload,
         in_game_date: str,
     ) -> None:
         """Directly append or update a player's financial history on disk.
@@ -910,20 +935,21 @@ class App(ctk.CTk):
         written immediately.
 
         Delegates Pydantic validation and disk I/O to
-        `PlayerService.save_financial_data`.
+        `FinancialsService.save_financial_data`.
 
         Args:
             player_id (int): The id of the player.
-            financial_data (FinancialDataPayload): Structured payload containing wage,
-                                                   value, and contract details.
+            financial_data (FinancialEntryPayload): Structured payload containing wage,
+                                                    value, and the contract as typed.
             in_game_date (str): The EA FC in-game date the financial change occurred.
 
         Raises:
             IncompleteDataError: If required financial context fields are missing.
+            ContractEntryError: If the typed contract is not a valid expiry.
             DataPersistenceError: If validation or persistence fails while
                 saving financial data.
         """
-        self._player_service.save_financial_data(
+        self._financials_service.save_financial_data(
             player_id, financial_data, in_game_date
         )
 

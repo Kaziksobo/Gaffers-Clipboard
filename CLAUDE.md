@@ -25,8 +25,8 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
     │       └─ delegates to Analytics Services (src/services/analytics/)
     │              MatchRatingsService · [future services]
     └─ delegates app logic to App Services (src/services/app/)
-           BufferService · CareerService · MatchService
-           OCRService · PlayerService · ScreenshotService
+           BufferService · CareerService · FinancialsService
+           MatchService · OCRService · PlayerService · ScreenshotService
 ```
 
 ### Controller Ownership Rules
@@ -34,7 +34,7 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 **`src/app.py`** is the sole orchestrator and the only class views may call.
 - Owns a `DataManager` instance (`self._data_manager`) — never accessed directly by services or views
 - Owns an `AnalyticsEngine` instance (`self._analytics_engine`) — never accessed directly by services or views
-- Owns six App Services that handle business logic; many `app.py` public methods are intentional thin wrappers around these
+- Owns seven App Services that handle business logic; many `app.py` public methods are intentional thin wrappers around these
 - `App.PROJECT_ROOT = Path(__file__).parent.parent` is the canonical project root
 
 **`src/data_manager.py`** is the sole disk I/O layer.
@@ -90,7 +90,8 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 - `buffer_player_attributes(...)` — stage attributes for save
 - `buffer_player_id(player_id)` — stage which existing player the attributes are for (`None` = a new player)
 - `save_player()` → `PlayerChoice` — persist buffered player, returning the saved player's id and name
-- `save_financial_data(...)` — persist financial snapshot
+- `save_financial_data(player_id, financial_data: FinancialEntryPayload, in_game_date)` — persist a financial snapshot; the contract arrives as the text typed (`contract_left`, e.g. `2y 9m`) and is resolved to an expiry date here (raises `ContractEntryError` if invalid)
+- `get_contract_entry_state(player_id, contract_left, in_game_date)` → `ContractEntryState` — what the Add Financials form shows for the contract: a preview (`Expires 30 Jun 2029 (2y 9m left)`), the reason an entry was rejected, or, for a player loaned in, a locked read-only line (the contract is the loan, so nothing is typed)
 - `add_injury_record(...)` — persist injury record
 - `loan_out_player(player_id, in_game_date, length_seasons, wage_percentage)` / `return_loan_player(player_id, in_game_date)` / `sell_player(player_id, in_game_date)` / `retire_player(player_id, in_game_date)`
 - `end_loan_in_player(player_id, in_game_date)` / `buy_loaned_player(player_id, in_game_date)` — end a loan *into* the club, or buy a loaned-in player permanently
@@ -129,7 +130,7 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 **Players:**
 - `find_player_by_id(player_id)` → `Player | None`; `find_players_by_name(name)` → `list[Player]` (names are not unique)
 - `add_or_update_player(..., player_id=None)` → `int` — upsert a player record: `None` always creates a new player (even if the name is taken), an id updates or re-signs that player; returns the saved id
-- `add_financial_data(...)` / `add_injury_record(...)`
+- `add_financial_data(player_id, financial_data: FinancialDataPayload, in_game_date)` / `add_injury_record(...)` — the financial payload carries the resolved `contract_expiry` date (or None)
 - `sell_player(...)` / `retire_player(...)` / `loan_out_player(...)` / `return_loan_player(...)` / `end_loan_in_player(...)` / `buy_loaned_player(...)` — each appends a dated `PlayerMovement`. Every dated write (`add_or_update_player`, `add_financial_data`, `add_injury_record`, `add_suspension_record`, `add_match`, and the transfer methods) first ends any loan whose scheduled end is on or before that write's date, skipping the player(s) the write is about
 - `refresh_players()` — reload players from disk into memory cache
 
@@ -224,6 +225,8 @@ Key models:
 - `CareerMetadata` / `CareerDetail` — career save configuration
 
 **Club status is a movement history.** `Player.movement_history` (a list of dated `PlayerMovement`: signed, sold, retired, loaned_out, loan_return, loaned_in, loan_in_ended, loan_bought) is the **only stored** record of club status; `Player.sold` / `date_sold` / `loaned` are read-only properties derived from it. Career files from before the history existed carry `sold` / `date_sold` / `loaned` keys instead: a `Player` before-validator reads them once (a `signed` event at the first attribute snapshot, a `sold` event at `date_sold`, an undated loan-out when `loaned`) and they are never written back, so nothing is rewritten until the next save. The signing date is always the first attribute snapshot's date (the add-player form uses one date for both). A player who has left (`not is_active_at_club`) can only be re-added with an explicit signing, under the same record. No club names are stored. Loans out and in store `LoanTerms`: a length (0.5/1/2 seasons) and the wage % paid by the club the player is on loan at (us for a loan in, the other club for a loan out). A loan's end date is `loan_end_date()` in `src/utils.py`: the start of the transfer window it began in (1 Jul or 1 Jan) plus the length; a loan in that ends in the summer ends on 02/07 instead of 01/07. Loans end automatically (movement dated at the scheduled end, `automatic=True`) when a later update arrives, or manually; loans recorded before durations existed have no end date and stay manual. Players are identified by **id** everywhere above the data layer (every `App` / `DataManager` player method and every performance payload takes `player_id`); names are display text and need not be unique. Adding a player whose typed name already exists asks whether it is an update, a re-signing or a different player.
+
+**Contracts are stored as an expiry date.** `FinancialSnapshot.contract_expiry` (a date, or None for no contract recorded) is the only stored contract field; years and months left is derived from it and the snapshot's `in_game_date` by `contract_remaining_months()` in `src/utils.py`. Every contract ends on 30 June, except a six-month summer loan in, which ends on 31 December; the schema rejects any other date. A player on loan *into* the club has no typed contract: it is the loan, ending the day before they leave the squad (`Player.loan_in_contract_expiry`, `loan_in_contract_expiry()` in `src/utils.py`), so the form shows it read-only. The Add Financials form takes the contract as the squad list shows it: `2y 9m` (also `2y9m`, `2 9`, `2y 9`, `2 9m`) or years only (`2y`, `2`, the player panel's truncated years, read as the 30 June within the next year). `contract_expiry_from_entry()` (in `FinancialsService`'s module) accepts months only if a 30 June or 31 December falls in the month the game hides (on 01/07, `3y 0m` is also accepted: that is how the game shows contracts on the first day of a career), rejects the rest with a message that suggests what was probably meant, and rejects years-only entries that are ambiguous (within two days of 30 June / 1 July). Older files stored a truncated whole-years `contract_length`: the app does not convert it. `FinancialSnapshot` refuses it with a message pointing at `scripts/migrate_contract_expiry.py`, which holds all the legacy conversion rules (the loan's expiry while on loan in, whole years counted from the season start on the career's first day taken from `metadata.json`'s `starting_season`, otherwise the 30 June the truncated years point at) and rewrites the files (see `docs/adding_career_data.md`). Run it before opening an older career.
 
 Key validation rules already enforced:
 - `distance_sprinted` cannot exceed `distance_covered`
@@ -332,7 +335,7 @@ src/
 │   │   ├── form_scores_service.py
 │   │   ├── match_ratings_service.py
 │   │   └── reliable_rating_service.py
-│   ├── app/            # Business logic services (buffer, career, match, OCR, player, screenshot)
+│   ├── app/            # Business logic services (buffer, career, financials, match, OCR, player, screenshot)
 │   └── data/           # Data persistence services (career, json, match, player)
 ├── views/              # Pure CustomTkinter UI — no business logic
 │   ├── widgets/        # Reusable UI components
