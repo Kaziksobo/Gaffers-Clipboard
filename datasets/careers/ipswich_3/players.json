@@ -2064,6 +2064,15 @@
                 "contract_expiry": "2029-06-30T00:00:00",
                 "release_clause": 0,
                 "sell_on_clause": 0
+            },
+            {
+                "datetime": "2026-12-07T23:06:03.329850",
+                "in_game_date": "2027-10-04T00:00:00",
+                "wage": 50000,
+                "market_value": 19000000,
+                "contract_expiry": "2031-06-30T00:00:00",
+                "release_clause": 0,
+                "sell_on_clause": 0
             }
         ],
         "injury_history": [],
