@@ -10,6 +10,7 @@ from src.utils import (
     blend_hex_colours,
     capitalize_competition_name,
     derive_season,
+    find_near_names,
     find_similar_names,
     form_score_to_colour,
     has_unprintable_characters,
@@ -546,3 +547,47 @@ def test_is_before_reference_is_strict_and_ignores_missing_reference() -> None:
     assert not is_before_reference(reference, reference)
     assert not is_before_reference(dt.datetime(2030, 7, 2), reference)
     assert not is_before_reference(dt.datetime(2020, 1, 1), None)
+
+
+# ---------------------------------------------------------------------------
+# find_near_names (people: spelling variants count as near, not just typos)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("typed", "known", "expected"),
+    [
+        ("Mbappe", ["Mbappé", "Saka"], ["Mbappé"]),  # accent only
+        ("jon smith", ["John Smith", "Jane Doe"], ["John Smith"]),  # typo
+        ("Declan  Rice", ["Declan Rice"], ["Declan Rice"]),  # extra space inside
+        ("Rice, Declan", ["Declan Rice"], []),  # reordered names are not near
+        ("Saka", ["Sako", "Rice"], []),  # too short to be sure
+        ("Pedro Neto", ["Pedro Porro"], []),  # different people
+    ],
+)
+def test_find_near_names_finds_accent_and_typo_variants(
+    typed: str, known: list[str], expected: list[str]
+) -> None:
+    """Accent-only and one-letter variants are near; different people are not."""
+    assert find_near_names(typed, known) == expected
+
+
+def test_find_near_names_skips_an_exact_match_apart_from_case_and_spaces() -> None:
+    """A name that is the same apart from case or edges is an exact match."""
+    assert find_near_names("  john smith ", ["John Smith"]) == []
+
+
+def test_find_near_names_lists_accent_variants_before_typos() -> None:
+    """Folded-equal names come first (in the order given), then the closest typos."""
+    known = ["Joze Silva", "José Silva", "Jose Silva"]
+    assert find_near_names("Jose  silva", known) == [
+        "José Silva",
+        "Jose Silva",
+        "Joze Silva",
+    ]
+
+
+def test_find_near_names_ignores_blank_input_and_blank_known_names() -> None:
+    """Nothing is suggested for an empty name."""
+    assert find_near_names("", ["John Smith"]) == []
+    assert find_near_names("John Smith", ["", "   "]) == []

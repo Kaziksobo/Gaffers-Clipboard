@@ -42,6 +42,7 @@ from src.data_manager import DataManager
 from src.exceptions import DataPersistenceError, IncompleteDataError
 from src.schemas import Player, PositionType
 from src.utils import (
+    find_near_names,
     injury_return_date,
     parse_in_game_date_string,
     played_during_injury,
@@ -676,7 +677,35 @@ class PlayerService:
             when nobody has this name.
         """
         self._data_manager.refresh_players()
-        matches = self._data_manager.find_players_by_name(name)
+        return self._name_matches(self._data_manager.find_players_by_name(name))
+
+    def find_similar_players(self, name: str) -> list[PlayerNameMatch]:
+        """Return existing players whose names nearly match a typed name.
+
+        Used by the add-player flow when nobody has exactly the typed name: a
+        spelling variant ("Mbappe" for "Mbappé") or a typo ("Jon Smith" for "John
+        Smith") may be the same player, and saving it would create a second record
+        with an empty history. Departed players are included.
+
+        Args:
+            name (str): The typed player name.
+
+        Returns:
+            list[PlayerNameMatch]: The near matches, most similar first, each with a
+            disambiguating label and current status. Empty when nothing is close.
+        """
+        self._data_manager.refresh_players()
+        players = self._data_manager.players
+        near = find_near_names(name, {player.name for player in players})
+        rank = {near_name: index for index, near_name in enumerate(near)}
+        matches = sorted(
+            (player for player in players if player.name in rank),
+            key=lambda player: (rank[player.name], player.id),
+        )
+        return self._name_matches(matches)
+
+    def _name_matches(self, matches: list[Player]) -> list[PlayerNameMatch]:
+        """Describe players for a "this name already exists" prompt."""
         labels = self._player_labels(matches)
         return [
             {

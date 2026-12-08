@@ -506,6 +506,49 @@ def find_similar_names(
     return [name for _, name in scored]
 
 
+def find_near_names(
+    candidate: str, known: Iterable[str], cutoff: float = SIMILAR_NAME_CUTOFF
+) -> list[str]:
+    """Find known names that are the same as a candidate apart from small typos.
+
+    Unlike `find_similar_names` this also returns names that differ only by case,
+    accents or punctuation ("Mbappe" for "Mbappé"), listed first, followed by the
+    names whose similarity ratio meets the cutoff, best first. It is meant for
+    people, where a spelling variant is as likely to be the same person as a typo.
+    A name identical to the candidate apart from case and surrounding spaces is not
+    returned: that is an exact match, handled elsewhere.
+
+    Args:
+        candidate (str): The name the user typed.
+        known (Iterable[str]): Names already in use.
+        cutoff (float): Minimum similarity ratio from 0 to 1. Defaults to 0.85.
+
+    Returns:
+        list[str]: Near names, folded-equal ones first and then the most similar.
+    """
+    candidate_key = _fold_name(candidate)
+    if not candidate_key:
+        return []
+    exact = candidate.strip().casefold()
+
+    same_when_folded: list[str] = []
+    scored: list[tuple[float, str]] = []
+    for name in dict.fromkeys(known):
+        if name.strip().casefold() == exact:
+            continue
+        key = _fold_name(name)
+        if not key:
+            continue
+        if key == candidate_key:
+            same_when_folded.append(name)
+            continue
+        ratio = difflib.SequenceMatcher(None, candidate_key, key).ratio()
+        if ratio >= cutoff:
+            scored.append((ratio, name))
+    scored.sort(key=lambda pair: (-pair[0], pair[1]))
+    return [*same_when_folded, *(name for _, name in scored)]
+
+
 def has_unprintable_characters(text: str) -> bool:
     """Report whether text holds a replacement character or non-printable one.
 

@@ -596,6 +596,7 @@ def _host(
     loan: bool = False,
     wage: str = "40",
     twin: dict[str, Any] | None = None,
+    similar: list[dict[str, Any]] | None = None,
 ) -> SimpleNamespace:
     """Build a stand-in view host and record what it was asked."""
     staged: list[Any] = []
@@ -609,6 +610,7 @@ def _host(
 
     controller = SimpleNamespace(
         find_players_named=lambda _name: matches,
+        find_similar_players=lambda _name: similar or [],
         find_identical_player=lambda *_details: twin,
         buffer_player_signing=staged.append,
         buffer_player_id=staged_ids.append,
@@ -630,6 +632,9 @@ def _host(
     )
     host._read_loan_signing = lambda existing: PlayerSigningMixin._read_loan_signing(
         host, existing
+    )
+    host._find_name_candidates = lambda name: PlayerSigningMixin._find_name_candidates(
+        host, name
     )
     return host
 
@@ -779,3 +784,77 @@ def test_an_invalid_loan_wage_is_rejected_before_anything_else(wage: str) -> Non
     assert _resolve(host) == (False, None, None)
     assert host.prompts == []
     assert len(host.errors) == 1
+
+
+# ---------------------------------------------------------------------------
+# A typed name that nearly matches an existing player
+# ---------------------------------------------------------------------------
+
+_NEAR = _match(8, "John Smith", "owned")
+_NEAR_SOLD = _match(9, "John Smith", "sold", datetime(2025, 1, 5))
+
+
+def test_a_near_match_asks_whether_it_is_a_typo_of_that_player() -> None:
+    """Nobody has the exact name, but a similar one exists: the user is asked."""
+    host = _host([], "Cancel", similar=[_NEAR])
+
+    _resolve(host)
+
+    (prompt,) = host.prompts
+    assert prompt["title"] == "Similar Player Found"
+    assert "Nobody is called Some Player" in prompt["message"]
+    assert "John Smith: at the club" in prompt["message"]
+    assert prompt["options"] == [
+        "Cancel",
+        "Add as a different player",
+        "Update John Smith",
+    ]
+
+
+def test_choosing_the_near_match_updates_that_player() -> None:
+    """Saying it was a typo uses the existing player's record, not a new one."""
+    host = _host([], "Update John Smith", similar=[_NEAR])
+
+    assert _resolve(host) == (True, 8, None)
+
+
+def test_choosing_a_departed_near_match_re_signs_them() -> None:
+    """A near match who has left is re-signed under the same record."""
+    host = _host([], "Re-sign John Smith", similar=[_NEAR_SOLD])
+
+    assert _resolve(host) == (True, 9, {"kind": "signed"})
+
+
+def test_a_near_match_can_be_added_as_a_different_player() -> None:
+    """The user can say the similar name is a different person."""
+    host = _host([], "Add as a different player", similar=[_NEAR])
+
+    assert _resolve(host) == (True, None, None)
+    assert host.errors == []
+
+
+def test_cancelling_the_near_match_prompt_stops_and_clears_staged_data() -> None:
+    """Cancel returns to the form and drops anything staged earlier."""
+    host = _host([], "Cancel", similar=[_NEAR])
+
+    assert _resolve(host) == (False, None, None)
+    assert host.staged == [None] and host.staged_ids == [None]
+
+
+def test_an_exact_name_match_takes_priority_over_near_matches() -> None:
+    """When someone has exactly this name only they are offered."""
+    host = _host([_AT_CLUB], "Cancel", similar=[_NEAR])
+
+    _resolve(host)
+
+    (prompt,) = host.prompts
+    assert prompt["title"] == "Player Already Exists"
+    assert "John Smith" not in prompt["message"]
+
+
+def test_a_dropdown_selection_never_looks_for_near_matches() -> None:
+    """Picking a player from the dropdown asks nothing, even if names are similar."""
+    host = _host([], "Cancel", similar=[_NEAR])
+
+    assert _resolve(host, {"id": 6, "label": "Some Player"}) == (True, 6, None)
+    assert host.prompts == []

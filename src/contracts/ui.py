@@ -522,6 +522,9 @@ class PlayerBufferSaveControllerProtocol(Protocol):
     def find_players_named(self, name: str) -> list[PlayerNameMatch]:
         """Return existing players, current or departed, with the given name."""
 
+    def find_similar_players(self, name: str) -> list[PlayerNameMatch]:
+        """Return existing players whose names nearly match the given name."""
+
     def find_identical_player(
         self, name: str, position: str | None, age: int | None, nationality: str | None
     ) -> PlayerNameMatch | None:
@@ -786,6 +789,11 @@ class PlayerSigningMixinHostProtocol(WarningDialogProtocol, Protocol):
 
     def apply_loan_controls_state(self) -> None:
         """Enable or disable the loan detail inputs to match the loan checkbox."""
+
+    def _find_name_candidates(
+        self, player_name: str
+    ) -> tuple[str, str, list[PlayerNameMatch]] | None:
+        """Find existing players the typed name might refer to, with the prompt."""
 
     def _refuse_duplicate(
         self,

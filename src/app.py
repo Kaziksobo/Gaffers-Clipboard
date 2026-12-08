@@ -695,6 +695,22 @@ class App(ctk.CTk):
         """
         return self._player_service.find_players_named(name)
 
+    def find_similar_players(self, name: str) -> list[PlayerNameMatch]:
+        """Return existing players whose names nearly match a typed name.
+
+        Delegates to `PlayerService.find_similar_players`. Used when nobody has
+        exactly the typed name, to catch a typo or spelling variant of a player
+        who already exists (departed players included).
+
+        Args:
+            name (str): The typed player name.
+
+        Returns:
+            list[PlayerNameMatch]: The near matches, most similar first; empty when
+            nothing is close.
+        """
+        return self._player_service.find_similar_players(name)
+
     def get_player_bio(self, player_id: int) -> PlayerBioDict | None:
         """Retrieve the static biographical details for a specific player.
 

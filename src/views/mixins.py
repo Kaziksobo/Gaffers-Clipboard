@@ -550,17 +550,18 @@ class PlayerSigningMixin:
         if selected is not None:
             return True, selected["id"], loan
 
-        matches = self.controller.find_players_named(player_name)
-        if not matches:
+        found = self._find_name_candidates(player_name)
+        if found is None:
             return True, None, loan
+        title, message, matches = found
 
         options = {
             f"{'Update' if _at_club(match) else 'Re-sign'} {match['label']}": match
             for match in matches
         }
         choice = self.show_warning(
-            title="Player Already Exists",
-            message=_same_name_message(player_name, matches),
+            title=title,
+            message=message,
             options=["Cancel", NEW_PLAYER_OPTION, *options],
         )
         if choice == NEW_PLAYER_OPTION:
@@ -584,6 +585,37 @@ class PlayerSigningMixin:
             return True, match["id"], None
         permanent: PlayerSigningPayload = {"kind": "signed"}
         return True, match["id"], loan or permanent
+
+    def _find_name_candidates(
+        self: PlayerSigningMixinHostProtocol, player_name: str
+    ) -> tuple[str, str, list[PlayerNameMatch]] | None:
+        """Find existing players the typed name might refer to.
+
+        Players with exactly this name come first. If there are none, players whose
+        names nearly match (a typo or a spelling variant such as an accent) are
+        offered instead, so a mistyped name does not silently create a second
+        record with an empty history.
+
+        Returns:
+            tuple[str, str, list[PlayerNameMatch]] | None: The prompt title, its
+            message and the candidates, or None when nobody has a matching or
+            similar name.
+        """
+        matches = self.controller.find_players_named(player_name)
+        if matches:
+            return (
+                "Player Already Exists",
+                _same_name_message(player_name, matches),
+                matches,
+            )
+        similar = self.controller.find_similar_players(player_name)
+        if similar:
+            return (
+                "Similar Player Found",
+                _similar_name_message(player_name, similar),
+                similar,
+            )
+        return None
 
     def _refuse_duplicate(
         self: PlayerSigningMixinHostProtocol,
@@ -677,4 +709,15 @@ def _same_name_message(player_name: str, matches: list[PlayerNameMatch]) -> str:
         f"A player called {player_name} already exists:\n{listing}\n\n"
         "Is this one of them, or a different player with the same name? Updating "
         "or re-signing keeps their record, ratings and history."
+    )
+
+
+def _similar_name_message(player_name: str, matches: list[PlayerNameMatch]) -> str:
+    """Build the prompt listing existing players whose names nearly match."""
+    listing = "\n".join(f"  - {m['label']}: {_status_text(m)}" for m in matches)
+    return (
+        f"Nobody is called {player_name}, but a similar name already exists:\n"
+        f"{listing}\n\n"
+        "Is this one of them (a typo or a different spelling), or a different "
+        "player? Updating or re-signing keeps their record, ratings and history."
     )
