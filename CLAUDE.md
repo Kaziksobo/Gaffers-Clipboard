@@ -85,6 +85,7 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 - `get_all_player_choices(...)` → `list[PlayerChoice]` — active players as `{id, label}`; the label is the name; when several listed players share a name it becomes `Name (POS)`, `Name (age)` for those who also share a position, then `Name (Nationality)`, then just the name (the id is never shown)
 - `find_identical_player(name, position, age, nationality)` → `PlayerNameMatch | None` — an existing player (current or departed) matching on all four; a "different player" who duplicates one is refused, in the add forms and again in `add_or_update_player`
 - `find_players_named(name)` → `list[PlayerNameMatch]` — existing players, current or departed, with that name (drives the add-player "already exists" prompt)
+- `describe_matching_career(club_name, starting_season)` → `str | None` — an existing career with the same club (ignoring case, accents, FC/CF) and starting season, so the create-career form can ask before making a duplicate
 - `find_similar_players(name)` → `list[PlayerNameMatch]` — existing players (departed included) whose names nearly match a typed name (an accent or spelling variant, or a typo); the add-player forms ask whether it is the same player when nobody has exactly that name
 - `get_load_problems()` → `list[str]` — sentences describing saved data of the active career that could not be read (shown by `BaseViewFrame.report_load_problems` after a career is chosen)
 - `get_player_bio(player_id)` → `PlayerBioDict | None`
@@ -144,6 +145,7 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 
 **Matches:**
 - `add_match(...)` — validate and persist a complete match record. Unknown player ids are refused before anything is written (loans are only settled afterwards)
+- `find_matching_career(club_name, starting_season)` → `CareerMetadata | None` — used by the duplicate-career warning
 - `get_player_appearance_dates(player_id)` → `list[datetime]` — dates of every saved match the player appeared in
 - `find_matching_match(in_game_date, home, away, home_score, away_score)` → `Match | None` — a saved match with the same date, teams (normalized) and score, for the duplicate warning
 - `get_latest_match_in_game_date()` → `datetime | None`
@@ -242,10 +244,11 @@ Key validation rules already enforced:
 - `distance_sprinted` cannot exceed `distance_covered`
 - `shots_on_target` cannot exceed `shots_against`; `saves` cannot exceed `shots_on_target`
 - `tackles_won` cannot exceed `tackles`
-- Goals cannot exceed shots (enforced in app service layer)
+- Goals cannot exceed shots, and a tackle success, shot accuracy, pass accuracy or dribble success above 0 needs a non-zero count (`OutfieldPlayerPerformance` validator using the shared rules in `src/utils.py`). A row that breaks them is unreadable: the whole match is left out of the app and reported by the unreadable-data notice
 - Dates accept both UI format (`dd/mm/yy`, `dd/mm/yyyy`) and ISO format for JSON round-tripping
 - Club availability is a movement-history rule: `Player.was_at_club_on(date)` (a signing or loan-in counts from its own day, a sale, retirement, ended loan-in or loan-out only from the next day; `None` when a movement is undated) and `Player.club_status_note_on(date)`. `MatchService` treats a performer who was not at the club as *impossible*; the alert offers removing that player from the match or going back, never force-saving. Injury timing helpers (`injury_return_date`, `played_during_injury`, `INJURY_MIN_RECOVERY_SHARE`) live in `src/utils.py`: injuries heal early in the game (players are back at 75-89% of the stated time), so only appearances before 60% are questioned, and never on the day the injury happened
 - `src/utils.py` holds the pure stat rules (`outfield_pair_violations`, `rate_count_violations`, `goalkeeper_pair_violations`, `match_impossible_issues`, `match_anomalies`): the rules about stats that cannot all be true (goals <= shots, assists <= passes, sprint <= distance, saves <= shots on target <= shots against, a rate is 0 when its count is 0) and the match-level impossible / unusual facts. The entry forms, the match review screen and `MatchService.save_match` all call it, so a rule cannot be bypassed on one screen. Only things the user can fix on the review screen (outfield goals and shots) are *impossible*; keeper and assist checks are overridable warnings. Correcting a count to 0 on the review screen zeroes its rate (`BufferService.update_player_performance`)
+- Seasons are `YY/YY` and the second year must be the first plus one (`normalize_season`, `is_consecutive_season` in `src/utils.py`; `99/00` is valid, `24/30` is not; the long form `2024/2025` is shortened to its last two digits). The club's side of a match is found with `same_team_name` (case, accents and FC/CF ignored); when neither team is the club the side-based checks are skipped and an overridable warning is raised (also asked as soon as the overview is entered). The soft minutes prompt is above 130 (stored minutes reach about 122 with extra time)
 - Match and sell dates get a soft (dismissible) warning when they fall too long after the latest match: `max_days_after_latest_match()` in `src/utils.py` allows 30 days within the same season (seasons start on 1 July) and 120 days into a later one. Attribute and financial snapshot dates keep a flat 365 days
 - `match_rating: float | None` stores the custom algorithm output (0.0–10.0), not EA's native rating
 
