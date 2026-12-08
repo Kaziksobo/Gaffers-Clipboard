@@ -85,6 +85,7 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 - `get_all_player_choices(...)` → `list[PlayerChoice]` — active players as `{id, label}`; the label is the name; when several listed players share a name it becomes `Name (POS)`, `Name (age)` for those who also share a position, then `Name (Nationality)`, then just the name (the id is never shown)
 - `find_identical_player(name, position, age, nationality)` → `PlayerNameMatch | None` — an existing player (current or departed) matching on all four; a "different player" who duplicates one is refused, in the add forms and again in `add_or_update_player`
 - `find_players_named(name)` → `list[PlayerNameMatch]` — existing players, current or departed, with that name (drives the add-player "already exists" prompt)
+- `get_load_problems()` → `list[str]` — sentences describing saved data of the active career that could not be read (shown by `BaseViewFrame.report_load_problems` after a career is chosen)
 - `get_player_bio(player_id)` → `PlayerBioDict | None`
 - `process_player_attributes(...)` — OCR + prefill attributes
 - `buffer_player_attributes(...)` — stage attributes for save
@@ -124,7 +125,7 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 ### `DataManager` (`src/data_manager.py`) — what app.py calls
 
 **Career:**
-- `create_new_career(...)` → `CareerCreationArtifacts`
+- `create_new_career(...)` → `CareerCreationArtifacts`. Reads `careers_details.json` strictly (a damaged registry stops creation instead of reading as empty and being overwritten) and registers the career last, after its own files exist
 - `get_all_career_names()` → `list[str]`
 - `get_career_details(career_name)` → `CareerMetadata | None`
 - `load_career(career_name)` → `bool`
@@ -137,7 +138,8 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 - `add_or_update_player(..., player_id=None)` → `int` — upsert a player record: `None` always creates a new player (even if the name is taken), an id updates or re-signs that player; returns the saved id
 - `add_financial_data(player_id, financial_data: FinancialDataPayload, in_game_date)` / `add_injury_record(...)` — the financial payload carries the resolved `contract_expiry` date (or None)
 - `sell_player(...)` / `retire_player(...)` / `loan_out_player(...)` / `return_loan_player(...)` / `end_loan_in_player(...)` / `buy_loaned_player(...)` — each appends a dated `PlayerMovement`. Every dated write (`add_or_update_player`, `add_financial_data`, `add_injury_record`, `add_suspension_record`, `add_match`, and the transfer methods) first ends any loan whose scheduled end is on or before that write's date, skipping the player(s) the write is about
-- `refresh_players()` — reload players from disk into memory cache
+- `refresh_players()` — reload players from disk into memory cache. Rows that fail validation are left out of the cache (never deleted from disk) and described in `load_problems` (a property, also refreshed by `refresh_matches` and `load_career`)
+- Every write is atomic and raises on failure (`JsonService.save_json_atomic_or_raise`; the old non-atomic `save_json` that logged and carried on is gone). The first write of a file in each session copies it to `<name>.bak`, so the state before the session's changes can be restored by hand; `data/` is gitignored, so these backups are not in git
 
 **Matches:**
 - `add_match(...)` — validate and persist a complete match record. Unknown player ids are refused before anything is written (loans are only settled afterwards)
