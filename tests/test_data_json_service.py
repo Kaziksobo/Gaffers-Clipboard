@@ -271,18 +271,164 @@ def test_serialize_for_json_handles_list_of_models() -> None:
 
 
 # ---------------------------------------------------------------------------
-# save_json — error path
+# save_json_atomic_or_raise — fails loudly, backs up once per session
 # ---------------------------------------------------------------------------
 
 
-def test_save_json_silently_handles_os_error(
+def test_atomic_save_raises_instead_of_hiding_a_failed_write(
     tmp_path: Path,
     service: JsonService,
 ) -> None:
-    """save_json does not raise when writing fails due to an OSError."""
+    """A write that cannot happen raises, so the caller can tell the user."""
     path = tmp_path / "subdir_that_does_not_exist" / "file.json"
 
-    service.save_json(path, {"key": "value"})
+    with pytest.raises(OSError):
+        service.save_json_atomic_or_raise(path, {"key": "value"})
+
+
+def test_atomic_save_of_none_writes_an_empty_list(
+    tmp_path: Path, service: JsonService
+) -> None:
+    """No data means an empty list, which is how a new career's files start."""
+    path = tmp_path / "players.json"
+
+    service.save_json_atomic_or_raise(path)
+
+    assert json.loads(path.read_text(encoding="utf-8")) == []
+    assert not path.with_suffix(".json.bak").exists()
+
+
+def test_first_write_in_a_session_backs_up_the_previous_contents(
+    tmp_path: Path, service: JsonService
+) -> None:
+    """The .bak holds the file as it was before this session's first change."""
+    path = tmp_path / "players.json"
+    path.write_text(json.dumps([{"value": 1}]), encoding="utf-8")
+
+    service.save_json_atomic_or_raise(path, [{"value": 2}])
+    service.save_json_atomic_or_raise(path, [{"value": 3}])
+
+    backup = path.with_suffix(".json.bak")
+    assert json.loads(backup.read_text(encoding="utf-8")) == [{"value": 1}]
+    assert json.loads(path.read_text(encoding="utf-8")) == [{"value": 3}]
+
+
+def test_a_new_session_takes_a_new_backup(tmp_path: Path) -> None:
+    """Each session (a new JsonService) backs up the file as it then was."""
+    path = tmp_path / "players.json"
+    path.write_text(json.dumps([{"value": 1}]), encoding="utf-8")
+    JsonService().save_json_atomic_or_raise(path, [{"value": 2}])
+
+    JsonService().save_json_atomic_or_raise(path, [{"value": 3}])
+
+    backup = path.with_suffix(".json.bak")
+    assert json.loads(backup.read_text(encoding="utf-8")) == [{"value": 2}]
+
+
+def test_backup_can_be_switched_off(tmp_path: Path, service: JsonService) -> None:
+    """backup=False writes without taking a .bak."""
+    path = tmp_path / "players.json"
+    path.write_text("[]", encoding="utf-8")
+
+    service.save_json_atomic_or_raise(path, [{"value": 1}], backup=False)
+
+    assert not path.with_suffix(".json.bak").exists()
+
+
+def test_a_failed_backup_does_not_stop_the_save(
+    tmp_path: Path, service: JsonService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """If the copy fails the save still goes ahead (and the failure is logged)."""
+    path = tmp_path / "players.json"
+    path.write_text("[]", encoding="utf-8")
+
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr("src.services.data.json_service.shutil.copy2", refuse)
+
+    service.save_json_atomic_or_raise(path, [{"value": 1}])
+
+    assert json.loads(path.read_text(encoding="utf-8")) == [{"value": 1}]
+
+
+# ---------------------------------------------------------------------------
+# load_json_checked — says what could not be read
+# ---------------------------------------------------------------------------
+
+
+def test_checked_load_of_a_clean_file_has_no_problems(
+    tmp_path: Path, service: JsonService
+) -> None:
+    """A fully valid list loads with nothing reported."""
+    path = tmp_path / "rows.json"
+    path.write_text(json.dumps([{"value": 1}, {"value": 2}]), encoding="utf-8")
+
+    items, problems = service.load_json_checked(path, _Simple)
+
+    assert [item.value for item in items] == [1, 2]
+    assert problems == []
+
+
+def test_checked_load_reports_a_missing_file(
+    tmp_path: Path, service: JsonService
+) -> None:
+    """A missing file is an empty list plus a problem."""
+    items, problems = service.load_json_checked(tmp_path / "rows.json", _Simple)
+
+    assert items == []
+    assert problems == ["rows.json is missing."]
+
+
+def test_checked_load_reports_a_damaged_file(
+    tmp_path: Path, service: JsonService
+) -> None:
+    """Text that is not JSON is an empty list plus a problem naming the file."""
+    path = tmp_path / "rows.json"
+    path.write_text("{not json", encoding="utf-8")
+
+    items, problems = service.load_json_checked(path, _Simple)
+
+    assert items == []
+    assert len(problems) == 1
+    assert problems[0].startswith("rows.json could not be read")
+
+
+def test_checked_load_reports_a_file_that_is_not_a_list(
+    tmp_path: Path, service: JsonService
+) -> None:
+    """A JSON object where a list is expected is reported."""
+    path = tmp_path / "rows.json"
+    path.write_text(json.dumps({"value": 1}), encoding="utf-8")
+
+    items, problems = service.load_json_checked(path, _Simple)
+
+    assert items == []
+    assert problems == ["rows.json does not contain a list of records."]
+
+
+def test_checked_load_keeps_the_valid_rows_and_names_the_skipped_ones(
+    tmp_path: Path, service: JsonService
+) -> None:
+    """Invalid rows are skipped, counted and identified, the rest are kept."""
+    path = tmp_path / "rows.json"
+    rows: list[dict[str, object]] = [
+        {"id": 1, "value": 1},
+        {"id": 7, "value": "oops"},
+        {"id": 3, "value": 3},
+        {"value": "also bad"},
+    ]
+    path.write_text(json.dumps(rows), encoding="utf-8")
+
+    items, problems = service.load_json_checked(path, _Simple)
+
+    assert [item.value for item in items] == [1, 3]
+    (problem,) = problems
+    assert problem.startswith("2 of 4 records in rows.json could not be read")
+    assert "id 7, position 4" in problem
+    assert "First problem: id 7: value:" in problem
+    # The file itself is untouched.
+    assert json.loads(path.read_text(encoding="utf-8")) == rows
 
 
 # ---------------------------------------------------------------------------

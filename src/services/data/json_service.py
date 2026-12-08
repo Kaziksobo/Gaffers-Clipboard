@@ -2,6 +2,7 @@
 
 import json
 import logging
+import shutil
 from pathlib import Path
 from typing import Literal, TypeVar, overload
 
@@ -19,6 +20,11 @@ T = TypeVar("T", bound=BaseModel)
 
 class JsonService:
     """Handle JSON read, validation, and write operations."""
+
+    def __init__(self) -> None:
+        """Start a session with no backups taken yet."""
+        # Files already backed up in this session (see `save_json_atomic_or_raise`).
+        self._backed_up: set[Path] = set()
 
     @overload
     def load_json(
@@ -126,7 +132,7 @@ class JsonService:
         model_class: type[T],
         raw_data: JsonValue,
         fallback: list[T],
-    ) -> list[T]:  # sourcery skip: extract-method
+    ) -> list[T]:
         """Validate a JSON-compatible list against a Pydantic model type.
 
         Attempts full-list validation first, then falls back to per-item validation
@@ -143,47 +149,110 @@ class JsonService:
             list[T]: A list of validated model instances, or the fallback
                      when validation fails.
         """
+        items, _problems = JsonService._validate_list_with_problems(
+            path, model_class, raw_data
+        )
+        return fallback if items is None else items
+
+    @staticmethod
+    def _validate_list_with_problems(
+        path: Path,
+        model_class: type[T],
+        raw_data: JsonValue,
+    ) -> tuple[list[T] | None, list[str]]:
+        """Validate a JSON list, recovering what it can and describing what it cannot.
+
+        Args:
+            path (Path): The source file path, for logging and messages.
+            model_class (type[T]): The model each item must satisfy.
+            raw_data (JsonValue): The decoded JSON value expected to be a list.
+
+        Returns:
+            tuple: The valid models (None when `raw_data` is not a list at all) and
+            sentences describing anything skipped.
+        """
         if not isinstance(raw_data, list):
             logger.error(
                 "Expected list in %s but got %s. Returning fallback.",
                 path,
                 type(raw_data).__name__,
             )
-            return fallback
+            return None, [f"{path.name} does not contain a list of records."]
 
         item_adapter = TypeAdapter(model_class)
         try:
-            return [item_adapter.validate_python(item) for item in raw_data]
+            return [item_adapter.validate_python(item) for item in raw_data], []
         except ValidationError:
-            # Partial recovery: validate each item individually
             logger.warning(
                 "Full list validation failed for %s. Attempting partial recovery.",
                 path,
             )
-            recovered = []
-            skipped = 0
-            for i, item in enumerate(raw_data):
-                try:
-                    recovered.append(item_adapter.validate_python(item))
-                except ValidationError as e:
-                    skipped += 1
-                    first_error = e.errors()[0] if e.errors() else {}
-                    location = first_error.get("loc", ())
-                    message = first_error.get("msg", "Unknown validation error")
-                    logger.warning(
-                        "Skipped invalid item at index %s in %s. First error at %s: %s",
-                        i,
-                        path,
-                        location,
-                        message,
-                    )
-            logger.warning(
-                "Partial recovery: %s valid, %s skipped from %s.",
-                len(recovered),
-                skipped,
-                path,
-            )
-            return recovered
+
+        # Partial recovery: validate each item individually
+        recovered: list[T] = []
+        skipped: list[str] = []
+        first_problem = ""
+        for i, item in enumerate(raw_data):
+            try:
+                recovered.append(item_adapter.validate_python(item))
+            except ValidationError as e:
+                first_error = e.errors()[0] if e.errors() else {}
+                location = ".".join(str(part) for part in first_error.get("loc", ()))
+                message = first_error.get("msg", "Unknown validation error")
+                logger.warning(
+                    "Skipped invalid item at index %s in %s. First error at %s: %s",
+                    i,
+                    path,
+                    location,
+                    message,
+                )
+                label = (
+                    f"id {item['id']}"
+                    if isinstance(item, dict) and "id" in item
+                    else f"position {i + 1}"
+                )
+                skipped.append(label)
+                first_problem = first_problem or f"{label}: {location}: {message}"
+        logger.warning(
+            "Partial recovery: %s valid, %s skipped from %s.",
+            len(recovered),
+            len(skipped),
+            path,
+        )
+        shown = ", ".join(skipped[:5]) + (", ..." if len(skipped) > 5 else "")
+        return recovered, [
+            f"{len(skipped)} of {len(raw_data)} records in {path.name} could not be "
+            f"read ({shown}). First problem: {first_problem}."
+        ]
+
+    def load_json_checked(
+        self, path: Path, model_class: type[T]
+    ) -> tuple[list[T], list[str]]:
+        """Load a list of models and say what could not be read.
+
+        Behaves like `load_json` for lists (a missing, damaged or partly invalid
+        file still yields whatever is valid), but also returns sentences describing
+        every problem, so the caller can tell the user instead of showing a smaller
+        list in silence. Never writes.
+
+        Args:
+            path (Path): The JSON file to read.
+            model_class (type[T]): The model each list item must satisfy.
+
+        Returns:
+            tuple[list[T], list[str]]: The valid models and the problem sentences
+            (empty when the file was read completely).
+        """
+        if not path.exists():
+            return [], [f"{path.name} is missing."]
+        try:
+            with Path.open(path, encoding="utf-8") as f:
+                raw_data = json.load(f)
+        except (OSError, json.JSONDecodeError) as e:
+            logger.error("Error loading JSON from %s: %s", path, e, exc_info=True)
+            return [], [f"{path.name} could not be read: {e}."]
+        items, problems = self._validate_list_with_problems(path, model_class, raw_data)
+        return items or [], problems
 
     @staticmethod
     def load_raw_list_or_raise(path: Path) -> list[JsonValue]:
@@ -315,54 +384,50 @@ class JsonService:
         else:
             return data
 
-    def save_json(
-        self,
-        path: Path,
-        data: JsonValue | T | list[T] | list[JsonValue] | None = None,
-    ) -> None:
-        """Save the provided data as JSON to the specified file path.
-
-        Automatically handles serialization for both single Pydantic models
-        and lists of models. Overwrites the file if it already exists.
-
-        Args:
-            path (Path): The path to the JSON file.
-            data (JsonValue | T | list[T] | list[JsonValue] | None):
-                The data to save. If None, an empty list is
-                saved to clear the file.
-        """
-        try:
-            export_data = self._serialize_for_json(data)
-
-            # Write to file
-            with Path.open(path, "w", encoding="utf-8") as f:
-                json.dump(export_data, f, indent=4)
-
-        except (OSError, TypeError) as e:
-            logger.error("Failed to save JSON to %s: %s", path, e, exc_info=True)
-
     def save_json_atomic_or_raise(
         self,
         path: Path,
         data: JsonValue | T | list[T] | list[JsonValue] | None = None,
+        *,
+        backup: bool = True,
     ) -> None:
         """Atomically write JSON data to disk, failing closed on any error.
 
         Serializes Pydantic models to JSON, writes to a temporary file,
-        and then replaces the target to avoid partial writes.
+        and then replaces the target to avoid partial writes. The first time a file
+        is written in a session its previous contents are copied to `<name>.bak`,
+        so the state before this session's changes can be restored by hand. A file
+        that does not exist yet has nothing to back up.
 
         Args:
             path (Path): Destination path for the JSON file.
             data (JsonValue | T | list[T] | list[JsonValue] | None):
                 Model instance(s) or raw JSON-compatible data to persist.
+            backup (bool): Take the once-per-session backup of the existing file.
 
         Raises:
             OSError: If there are issues writing to disk or replacing the file.
             TypeError: If the provided data cannot be serialized to JSON.
         """
         export_data = self._serialize_for_json(data)
+        if backup:
+            self._backup_once(path)
 
         tmp_path = path.with_suffix(f"{path.suffix}.tmp")
         with Path.open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(export_data, f, indent=4)
         tmp_path.replace(path)
+
+    def _backup_once(self, path: Path) -> None:
+        """Copy a file to `<name>.bak` the first time it is written this session.
+
+        A failed copy is logged, not raised: refusing every save because a backup
+        could not be taken would be worse than saving without one.
+        """
+        if path in self._backed_up or not path.exists():
+            return
+        self._backed_up.add(path)
+        try:
+            shutil.copy2(path, path.with_suffix(f"{path.suffix}.bak"))
+        except OSError as e:
+            logger.error("Could not back up %s before writing: %s", path, e)

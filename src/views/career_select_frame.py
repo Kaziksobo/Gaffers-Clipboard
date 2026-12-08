@@ -194,6 +194,7 @@ class CareerSelectFrame(BaseViewFrame):
         logger.info(f"User validated and selected career: {selected_career}")
         try:
             self.controller.activate_career(selected_career)
+            self.report_load_problems()
             self.controller.show_frame(self.controller.get_frame_class("MainMenuFrame"))
         except Exception as e:
             logger.error(

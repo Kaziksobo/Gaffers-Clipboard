@@ -133,6 +133,14 @@ class AttributeHistoryDateControllerProtocol(Protocol):
 
 
 @runtime_checkable
+class LoadProblemsControllerProtocol(Protocol):
+    """Optional controller capability for reporting unreadable saved data."""
+
+    def get_load_problems(self) -> list[str]:
+        """Return sentences describing saved data that could not be read."""
+
+
+@runtime_checkable
 class MatchSaveControllerProtocol(Protocol):
     """Optional controller capability for saving the staged match."""
 

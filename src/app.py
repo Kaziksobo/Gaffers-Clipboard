@@ -469,6 +469,18 @@ class App(ctk.CTk):
         self._acknowledged_findings.clear()
         self._pending_one_time_keys = []
 
+    def get_load_problems(self) -> list[str]:
+        """Describe saved data of the active career that could not be read.
+
+        Rows that fail validation are left out of what the app shows (they stay on
+        disk untouched), so this lets a view tell the user instead of showing a
+        smaller list in silence.
+
+        Returns:
+            list[str]: One sentence per problem; empty when everything was read.
+        """
+        return list(self._data_manager.load_problems)
+
     def get_current_career_details(self) -> CareerMetadata | None:
         """Retrieve the metadata for the currently active career session.
 

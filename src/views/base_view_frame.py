@@ -38,6 +38,7 @@ from src.contracts.ui import (
     FinancialHistoryDateControllerProtocol,
     InjuryDateFloorControllerProtocol,
     LatestMatchDateControllerProtocol,
+    LoadProblemsControllerProtocol,
     MatchSaveControllerProtocol,
     RepeatedSnapshotControllerProtocol,
     SuspensionDateFloorControllerProtocol,
@@ -598,6 +599,30 @@ class BaseViewFrame(ctk.CTkFrame):
                     f"\n{save_error!s}\n\nPlease try again."
                 ),
             )
+
+    def report_load_problems(self) -> None:
+        """Tell the user about saved data that could not be read, if there is any.
+
+        Rows that fail validation are left out of what the app shows but stay on
+        disk untouched; without this notice the user would see fewer players or
+        matches with no explanation. Call after a career has been activated.
+        """
+        if not isinstance(self.controller, LoadProblemsControllerProtocol):
+            return
+        problems = self.controller.get_load_problems()
+        if not problems:
+            return
+        self.show_warning(
+            title="Some Saved Data Could Not Be Read",
+            message=(
+                "Part of this career's saved data could not be read, so it is not "
+                "shown:\n\n"
+                + "\n\n".join(f"- {problem}" for problem in problems)
+                + "\n\nNothing has been changed or deleted: the file is kept exactly "
+                "as it is. When you save, a backup (.bak) of the file as it was is "
+                "kept beside it."
+            ),
+        )
 
     def show_rule_violations(
         self, violations: list[str], title: str = "Invalid stat pairs"

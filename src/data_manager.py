@@ -120,6 +120,20 @@ class DataManager:
         self.players: list[Player] = []
         self.matches: list[Match] = []
 
+        # What could not be read when the caches were last loaded from disk
+        self._player_problems: list[str] = []
+        self._match_problems: list[str] = []
+
+    @property
+    def load_problems(self) -> list[str]:
+        """Sentences describing saved data that could not be read, if any.
+
+        Filled whenever the player and match caches are loaded or refreshed from
+        disk. Rows that cannot be read are left out of the caches (never deleted
+        from disk), so without this the user would see a smaller list in silence.
+        """
+        return [*self._player_problems, *self._match_problems]
+
     # --- Career Selection and Metadata Workflow ---
 
     def create_new_career(
@@ -157,9 +171,13 @@ class DataManager:
         """
         logger.info("Creating new career: %s (Manager: %s)", club_name, manager_name)
 
-        # Generate ID first to use in folder name
-        careers_details: list[CareerDetail] = self._json_service.load_json(
-            self.careers_details_path, CareerDetail
+        # Generate ID first to use in folder name. The registry is read strictly: a
+        # damaged file must stop the creation, not read as empty and be overwritten
+        # (which would hide every other career).
+        careers_details: list[CareerDetail] = (
+            self._json_service.load_list_strict_or_raise(
+                self.careers_details_path, CareerDetail
+            )
         )
         career_id: int = self._generate_id(careers_details)
 
@@ -176,18 +194,19 @@ class DataManager:
             created_at=datetime.now(),
         )
 
-        # Persist planned artifacts first; only then mutate manager state.
+        # Write the career's own files first and register it last: a failure part
+        # way leaves an unlisted folder rather than a listed career that is broken.
+        # Every write is atomic and raises, so the user is told if one fails.
         artifacts.career_path.mkdir(exist_ok=True)
-        self._json_service.save_json(
+        self._json_service.save_json_atomic_or_raise(
             artifacts.career_path / "metadata.json", artifacts.metadata
         )
-
+        self._json_service.save_json_atomic_or_raise(artifacts.players_path)
+        self._json_service.save_json_atomic_or_raise(artifacts.matches_path)
         careers_details.append(artifacts.new_detail)
-        self._json_service.save_json(self.careers_details_path, careers_details)
-
-        # Initialize empty players and matches files
-        self._json_service.save_json(artifacts.players_path)
-        self._json_service.save_json(artifacts.matches_path)
+        self._json_service.save_json_atomic_or_raise(
+            self.careers_details_path, careers_details
+        )
 
         self.current_career: str = artifacts.career_folder_name
         self.players_path: Path = artifacts.players_path
@@ -294,7 +313,8 @@ class DataManager:
         using `get_career_details`. Upon success, it rebinds the internal path
         pointers (`self.current_career`, `self.players_path`, `self.matches_path`)
         and populates the in-memory `Player` and `Match` caches by delegating
-        bulk file reads to the `JsonService`.
+        bulk file reads to the `JsonService`. Anything that cannot be read is left
+        out of the caches and reported in `load_problems`.
 
         Args:
             career_name (str): The unique formatted string
@@ -317,12 +337,8 @@ class DataManager:
         self.players_path: Path = self.data_folder / career_folder_name / "players.json"
         self.matches_path: Path = self.data_folder / career_folder_name / "matches.json"
 
-        self.players: list[Player] = self._json_service.load_json(
-            self.players_path, Player
-        )
-        self.matches: list[Match] = self._json_service.load_json(
-            self.matches_path, Match
-        )
+        self.refresh_players()
+        self.refresh_matches()
 
         logger.info(
             "Career '%s' loaded successfully. Players: %s, Matches: %s",
@@ -387,7 +403,7 @@ class DataManager:
             metadata=metadata,
             competition=competition,
         ):
-            self._json_service.save_json(meta_path, metadata)
+            self._json_service.save_json_atomic_or_raise(meta_path, metadata)
 
     def remove_competition(self, competition: str) -> None:
         """Execute a disk write to remove a competition from the active metadata.json.
@@ -428,7 +444,7 @@ class DataManager:
             metadata=metadata,
             competition=competition,
         )
-        self._json_service.save_json(meta_path, metadata)
+        self._json_service.save_json_atomic_or_raise(meta_path, metadata)
 
     def update_career_metadata(self, updates: CareerMetadataUpdate) -> None:
         """Run a targeted disk write to modify fields within the active metadata.json.
@@ -463,8 +479,7 @@ class DataManager:
             updates=updates,
         )
 
-        # Save atomically
-        self._json_service.save_json(meta_path, new_meta)
+        self._json_service.save_json_atomic_or_raise(meta_path, new_meta)
 
     # --- Cache Sync and Read Helpers ---
 
@@ -479,9 +494,13 @@ class DataManager:
             logger.warning("Attempted to refresh players before loading a career.")
             return
 
-        self.players: list[Player] = self._json_service.load_json(
+        self.players, problems = self._json_service.load_json_checked(
             self.players_path, Player
         )
+        self._player_problems = [
+            f"{problem} Saving player changes is refused until this is fixed."
+            for problem in problems
+        ]
 
     def refresh_matches(self) -> None:
         """Read matches.json from disk to synchronize the internal instance cache.
@@ -494,9 +513,14 @@ class DataManager:
             logger.warning("Attempted to refresh matches before loading a career.")
             return
 
-        self.matches: list[Match] = self._json_service.load_json(
+        self.matches, problems = self._json_service.load_json_checked(
             self.matches_path, Match
         )
+        self._match_problems = [
+            f"{problem} New matches can still be saved; the unreadable ones are kept "
+            "exactly as they are."
+            for problem in problems
+        ]
 
     def get_latest_match_in_game_date(self) -> datetime | None:
         """Trigger a disk sync of matches.json and extract the most recent match date.
