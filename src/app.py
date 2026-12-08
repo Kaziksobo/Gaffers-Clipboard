@@ -174,6 +174,10 @@ class App(ctk.CTk):
         self._match_service = app_services.MatchService(self._data_manager)
 
         self._current_discrepancies: dict[str, dict[str, int | float]] = {}
+        # One-time match warnings (an injury) the user accepted this session, and
+        # the ones raised by the last failed save, accepted if they save anyway.
+        self._acknowledged_findings: set[str] = set()
+        self._pending_one_time_keys: list[str] = []
 
         # Frame configuration
         container: ctk.CTkFrame = ctk.CTkFrame(self)
@@ -462,6 +466,8 @@ class App(ctk.CTk):
         """Drop staged work and discrepancies belonging to the previous career."""
         self.clear_session_buffers()
         self._current_discrepancies.clear()
+        self._acknowledged_findings.clear()
+        self._pending_one_time_keys = []
 
     def get_current_career_details(self) -> CareerMetadata | None:
         """Retrieve the metadata for the currently active career session.
@@ -1055,6 +1061,55 @@ class App(ctk.CTk):
         """
         self._player_service.add_injury_record(player_id, injury_data)
 
+    def get_injury_return_preview(
+        self, in_game_date: str, time_out: str, unit: str
+    ) -> str:
+        """Preview when a typed injury is stated to end, for the injury form.
+
+        Delegates to `PlayerService.injury_return_preview`.
+
+        Args:
+            in_game_date (str): The injury date as typed.
+            time_out (str): The time out as typed.
+            unit (str): `Days`, `Weeks` or `Months`.
+
+        Returns:
+            str: `Back around dd/mm/yy`, or an empty string while incomplete.
+        """
+        return self._player_service.injury_return_preview(in_game_date, time_out, unit)
+
+    def get_injury_played_through_warning(
+        self, player_id: int, in_game_date: str, time_out: str, unit: str
+    ) -> str | None:
+        """Warn if a typed injury contradicts matches the player has played.
+
+        Delegates to `PlayerService.injury_played_through_warning`: the player
+        appeared in a match before 60% of the stated time out had passed.
+
+        Args:
+            player_id (int): The injured player's id.
+            in_game_date (str): The injury date as typed.
+            time_out (str): The time out as typed.
+            unit (str): `Days`, `Weeks` or `Months`.
+
+        Returns:
+            str | None: A sentence describing the contradicting match, or None.
+        """
+        return self._player_service.injury_played_through_warning(
+            player_id, in_game_date, time_out, unit
+        )
+
+    def get_last_appearance_date(self, player_id: int) -> datetime | None:
+        """Return the in-game date of the player's last saved match, or None.
+
+        Args:
+            player_id (int): The player's id.
+
+        Returns:
+            datetime | None: The date of the last match they appeared in.
+        """
+        return self._player_service.get_last_appearance_date(player_id)
+
     def add_suspension_record(
         self,
         player_id: int,
@@ -1614,9 +1669,14 @@ class App(ctk.CTk):
                 match_overview=match_overview,
                 player_performances=player_performances,
                 force_save=force_save,
+                acknowledged=self._acknowledged_findings,
             )
 
             logger.info("Buffered match committed successfully.")
+            if force_save:
+                # Saving anyway accepts the one-time warnings that were shown.
+                self._acknowledged_findings.update(self._pending_one_time_keys)
+            self._pending_one_time_keys = []
 
             # Clear buffers and state only after a successful save
             self._current_discrepancies.clear()
@@ -1626,6 +1686,7 @@ class App(ctk.CTk):
         except DataDiscrepancyError as e:
             # Cache the discrepancies in app.py so the review frame can fetch them
             self._current_discrepancies = e.discrepancies
+            self._pending_one_time_keys = list(e.one_time_keys)
             # Re-raise so the PlayerStatsFrame can catch it and show the popup
             raise e
 

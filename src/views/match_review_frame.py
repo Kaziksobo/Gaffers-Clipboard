@@ -477,18 +477,12 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
             updated_performances (dict[int, dict[str, int | float]]): The values
                 just entered, kept in the grid if it is redrawn.
         """
-        choice = self.show_discrepancy_alert(error)
-        if choice == "force":
-            try:
-                self.controller.save_buffered_match(force_save=True)
-                self.controller.show_frame(
-                    self.controller.get_frame_class("MatchAddedFrame")
-                )
-            except DataDiscrepancyError as again:
-                self._handle_remaining_discrepancies(again, updated_performances)
-            except Exception as e:
-                logger.error(f"Critical error during forced save: {e}", exc_info=True)
-                self.show_error("Save Failed", f"An unexpected error occurred: {e}")
+        action, player_id = self.show_discrepancy_alert(error)
+        if action in ("force", "remove"):
+            self._save_after_choice(
+                force_save=action == "force",
+                remove_player_id=player_id if action == "remove" else None,
+            )
             return
 
         if error.discrepancies:
@@ -626,9 +620,8 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
             self.controller.save_buffered_match(force_save=True)
         except DataDiscrepancyError as e:
             # Only impossible facts survive a force-save: say what they are and
-            # redraw the grid so they can be fixed.
-            self.show_discrepancy_alert(e)
-            self.on_show()
+            # let the user fix, remove the player or go back.
+            self.handle_match_discrepancy(e)
             return
         except Exception as e:
             logger.error(f"Critical error during forced save: {e}", exc_info=True)

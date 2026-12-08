@@ -114,6 +114,23 @@ class AddInjuryFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
         for i, (key, name) in enumerate(self.stat_definitions):
             self._create_entry_row(i, key, name)
 
+        # Shows when the typed injury is stated to end, so a wrong unit or year is
+        # visible while typing.
+        self.return_preview_label = ctk.CTkLabel(
+            self.data_frame, text="", font=self.fonts["body"]
+        )
+        self.return_preview_label.grid(
+            row=len(self.stat_definitions),
+            column=1,
+            columnspan=3,
+            padx=5,
+            pady=(0, 5),
+            sticky="w",
+        )
+        for entry in self.data_vars.values():
+            entry.bind("<KeyRelease>", self._refresh_return_preview)
+        self.time_out_unit_var.trace_add("write", self._refresh_return_preview)
+
         # Done Button
         self.done_button = ctk.CTkButton(
             self,
@@ -125,6 +142,35 @@ class AddInjuryFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
         self.style_submit_button(self.done_button)
 
         self.apply_focus_flourishes(self)
+
+    def _confirm_not_played_through(
+        self, player_id: int, in_game_date: str, time_out: int, unit: str
+    ) -> bool:
+        """Ask the user to confirm an injury the player has since played through.
+
+        A match the player appeared in well inside the stated time out means the
+        date or the length was probably typed wrongly (for example the wrong year).
+
+        Args:
+            player_id (int): The injured player's id.
+            in_game_date (str): The validated injury date.
+            time_out (int): The time out as a number.
+            unit (str): `Days`, `Weeks` or `Months`.
+
+        Returns:
+            bool: True when nothing contradicts the injury or the user confirmed it.
+        """
+        warning = self.controller.get_injury_played_through_warning(
+            player_id, in_game_date, str(time_out), unit
+        )
+        if warning is None:
+            return True
+        return self.soft_validate(
+            warning_key="injury_played_through",
+            value=(player_id, in_game_date, time_out, unit),
+            title="Played During This Injury",
+            message=f"{warning}\n\nIs the injury recorded correctly?",
+        )
 
     def on_show(self) -> None:
         """Reset form state each time the frame becomes active.
@@ -141,12 +187,23 @@ class AddInjuryFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
 
         self.time_out_unit_var.set("Select unit")
         self.time_out_unit_dropdown.set_value("Select Unit")
+        self._refresh_return_preview()
 
         self.refresh_player_dropdown(remove_on_loan=True)
         self.player_dropdown.set_value("Click here to select player")
 
         # Ensure placeholder visibility by moving focus away from entries
         self.after_idle(self.done_button.focus_set)
+
+    def _refresh_return_preview(self, *_: object) -> None:
+        """Show when the typed injury is stated to end, or nothing while incomplete."""
+        self.return_preview_label.configure(
+            text=self.controller.get_injury_return_preview(
+                self.data_vars["in_game_date"].get(),
+                self.data_vars["time_out"].get(),
+                self.time_out_unit_var.get(),
+            )
+        )
 
     def _create_entry_row(self, index: int, data_key: str, data_name: str) -> None:
         """Create one injury input row within the data subgrid.
@@ -236,16 +293,10 @@ class AddInjuryFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
             return
         ui_data["time_out_unit"] = time_out_unit
 
-        # Convert time_out to an integer if possible, otherwise show a warning
-        try:
-            ui_data["time_out"] = safe_int_conversion(ui_data["time_out"])
-        except ValueError:
-            logger.warning(
-                (
-                    f"Invalid input for 'Time Out': {ui_data['time_out']}. ",
-                    "Must be a number.",
-                )
-            )
+        # Convert time_out to an integer, or ask for a number
+        time_out = safe_int_conversion(ui_data["time_out"])
+        if time_out is None:
+            logger.warning("Invalid input for 'Time Out': %r", ui_data["time_out"])
             self.show_warning(
                 "Input Error",
                 (
@@ -254,6 +305,7 @@ class AddInjuryFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
                 ),
             )
             return
+        ui_data["time_out"] = time_out
 
         # Preemptive Date Validation
         in_game_date_str = str(ui_data.get("in_game_date", "")).strip()
@@ -262,6 +314,11 @@ class AddInjuryFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
             check_injury_floor=True,
             player_name=player["label"],
             player_id=player["id"],
+        ):
+            return
+
+        if not self._confirm_not_played_through(
+            player["id"], in_game_date_str, time_out, time_out_unit
         ):
             return
 

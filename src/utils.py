@@ -949,3 +949,69 @@ def match_anomalies(
                 "is missing."
             )
     return anomalies
+
+
+# --------------- Injury timing ---------------
+
+INJURY_UNIT_DAYS: dict[str, int] = {"Days": 1, "Weeks": 7, "Months": 30}
+
+# A player who plays before this share of the stated time out has almost
+# certainly been entered with the wrong date or length: injuries heal a little
+# early in the game (the data shows players back at 75-89% of the stated time),
+# but not within days of a three-month injury.
+INJURY_MIN_RECOVERY_SHARE = 0.6
+
+
+def injury_length_days(time_out: int, unit: str) -> int | None:
+    """Return an injury's stated length in days, or None for an unknown unit.
+
+    Args:
+        time_out (int): The stated time out, in `unit`s.
+        unit (str): `Days`, `Weeks` or `Months` (a month counts as 30 days).
+
+    Returns:
+        int | None: The length in days.
+    """
+    per_unit = INJURY_UNIT_DAYS.get(unit)
+    return None if per_unit is None else time_out * per_unit
+
+
+def injury_return_date(start: datetime, time_out: int, unit: str) -> datetime | None:
+    """Return the date an injury is stated to end, or None for an unknown unit.
+
+    Args:
+        start (datetime): The in-game date of the injury.
+        time_out (int): The stated time out, in `unit`s.
+        unit (str): `Days`, `Weeks` or `Months`.
+
+    Returns:
+        datetime | None: `start` plus the stated length.
+    """
+    days = injury_length_days(time_out, unit)
+    return None if days is None else start + timedelta(days=days)
+
+
+def played_during_injury(
+    injury_start: datetime, time_out: int, unit: str, match_date: datetime
+) -> bool:
+    """Say whether a match is implausibly soon after an injury began.
+
+    True when the match is on a later day than the injury and before
+    `INJURY_MIN_RECOVERY_SHARE` of the stated time out has passed. Injuries are
+    usually entered on the day of the match they happened in, so that day is
+    never counted. Pure, no I/O.
+
+    Args:
+        injury_start (datetime): The in-game date of the injury.
+        time_out (int): The stated time out, in `unit`s.
+        unit (str): `Days`, `Weeks` or `Months`.
+        match_date (datetime): The date of the match the player appeared in.
+
+    Returns:
+        bool: True when the player played too soon for the stated time out.
+    """
+    length = injury_length_days(time_out, unit)
+    if length is None or length <= 0:
+        return False
+    elapsed = (match_date.date() - injury_start.date()).days
+    return 0 < elapsed < length * INJURY_MIN_RECOVERY_SHARE

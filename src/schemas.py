@@ -446,6 +446,12 @@ class PlayerMovement(BaseModel):
         return self
 
 
+# Movements that put a player in the squad (or back in it) from their own day.
+_ARRIVAL_KINDS: frozenset[str] = frozenset(
+    {"signed", "loaned_in", "loan_return", "loan_bought"}
+)
+
+
 class _ClubStatus(BaseModel):
     """Club status obtained by replaying a movement history."""
 
@@ -636,6 +642,79 @@ class Player(BaseModel):
     def is_active_at_club(self) -> bool:
         """Whether the player is currently part of the club (sold or loan ended: no)."""
         return not replay_movements(self.movement_history).departed
+
+    def was_at_club_on(self, on_date: dt.datetime) -> bool | None:
+        """Whether the player was available to the club's squad on a given date.
+
+        Replays the movement history up to the date. A signing, loan-in, loan
+        return or loan purchase counts from its own day (a player can play the day
+        they arrive); a sale, retirement, ended loan-in or loan-out only counts
+        from the following day (a player can play the day they are sold, which is
+        usually recorded after the match).
+
+        Args:
+            on_date (dt.datetime): The in-game date to check, e.g. a match date.
+
+        Returns:
+            bool | None: True when at the club and not out on loan, False when not
+            (before arriving, after leaving, or on loan elsewhere), and None when
+            it cannot be told because there is no history or a movement is undated
+            (loan-outs recorded before dates existed).
+        """
+        if not self.movement_history or any(
+            movement.in_game_date is None for movement in self.movement_history
+        ):
+            return None
+        applied = self._movements_applied_on(on_date)
+        if not applied:
+            return False
+        status = replay_movements(applied)
+        return not status.departed and not status.loaned_out
+
+    def _movements_applied_on(self, on_date: dt.datetime) -> list[PlayerMovement]:
+        """Return the movements that had taken effect on a date, in order.
+
+        See `was_at_club_on` for the rule about movements on the day itself.
+        """
+        return [
+            movement
+            for movement in self.movement_history
+            if movement.in_game_date is not None
+            and (
+                movement.in_game_date < on_date
+                or (
+                    movement.in_game_date.date() == on_date.date()
+                    and movement.kind in _ARRIVAL_KINDS
+                )
+            )
+        ]
+
+    def club_status_note_on(self, on_date: dt.datetime) -> str:
+        """Describe, in a few words, why the player was or was not at the club.
+
+        Used to explain an availability problem, e.g. `joined on 31/08/26` or
+        `sold on 05/01/27`. Returns an empty string when it cannot be told.
+
+        Args:
+            on_date (dt.datetime): The in-game date being explained.
+        """
+        applied = self._movements_applied_on(on_date)
+        if not applied:
+            dated = [m.in_game_date for m in self.movement_history if m.in_game_date]
+            return f"first at the club on {min(dated):%d/%m/%y}" if dated else ""
+        last = applied[-1]
+        if last.in_game_date is None:
+            return ""
+        words = {
+            "sold": "sold",
+            "retired": "retired",
+            "loan_in_ended": "loan ended",
+            "loaned_out": "out on loan since",
+        }.get(last.kind)
+        if words is None:
+            return ""
+        joiner = " " if words.endswith("since") else " on "
+        return f"{words}{joiner}{last.in_game_date:%d/%m/%y}"
 
     @property
     def is_loaned_in(self) -> bool:

@@ -118,7 +118,11 @@ class DataDiscrepancyError(Exception):
     match the sum of the players' stats (shown in the review grid). `anomalies`
     are unusual but possible facts (an own goal, a possible duplicate match) that
     the user may save anyway. `impossible` are facts that cannot be true (a player
-    with more goals than shots): the save is refused even when force-saving.
+    with more goals than shots, or playing for a club they were not at): the save
+    is refused even when force-saving. `unavailable` maps the ids of players who
+    were not at the club on the match date to their names, so they can be removed
+    from the match. `one_time_keys` are the keys of anomalies that should be asked
+    about only once (an injury), to be acknowledged when the user saves anyway.
     """
 
     def __init__(
@@ -127,9 +131,13 @@ class DataDiscrepancyError(Exception):
         discrepancies: dict[str, dict[str, int | float]],
         anomalies: list[str] | None = None,
         impossible: list[str] | None = None,
+        unavailable: dict[int, str] | None = None,
+        one_time_keys: list[str] | None = None,
     ):
         """Initialize the exception with a message and its findings."""
         super().__init__(message)
         self.discrepancies = discrepancies
         self.anomalies: list[str] = anomalies or []
         self.impossible: list[str] = impossible or []
+        self.unavailable: dict[int, str] = unavailable or {}
+        self.one_time_keys: list[str] = one_time_keys or []

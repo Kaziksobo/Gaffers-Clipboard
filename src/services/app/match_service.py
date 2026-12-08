@@ -17,7 +17,8 @@ and error-boundary behavior for match workflows.
 """
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal, cast
 
@@ -35,12 +36,43 @@ from src.exceptions import (
 from src.utils import (
     RuleIssue,
     StatMapping,
+    injury_return_date,
     match_anomalies,
     match_impossible_issues,
+    parse_in_game_date_string,
+    played_during_injury,
     stat_total_is_acceptable,
 )
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class _Findings:
+    """Everything found about a match that should stop or question its save."""
+
+    discrepancies: dict[str, dict[str, int | float]] = field(default_factory=dict)
+    anomalies: list[str] = field(default_factory=list)
+    impossible: list[str] = field(default_factory=list)
+    unavailable: dict[int, str] = field(default_factory=dict)
+    one_time_keys: list[str] = field(default_factory=list)
+
+    def __bool__(self) -> bool:
+        """Return True when there is anything to report."""
+        return bool(self.discrepancies or self.anomalies or self.impossible)
+
+
+def _match_date(overview: MatchOverviewPayload) -> datetime | None:
+    """Return the match's in-game date from an overview payload, if readable."""
+    value = overview.get("in_game_date")
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, str):
+        try:
+            return parse_in_game_date_string(value)
+        except ValueError:
+            return None
+    return None
 
 
 def _score(overview: MatchOverviewPayload, side: Literal["home", "away"]) -> int:
@@ -81,6 +113,7 @@ class MatchService:
         match_overview: MatchOverviewPayload,
         player_performances: PlayerPerformanceBuffer | None = None,
         force_save: bool = False,
+        acknowledged: Collection[str] = (),
     ) -> None:
         """Persist a match overview and optional player performances.
 
@@ -95,6 +128,9 @@ class MatchService:
             force_save (bool, optional): If True, bypass certain validation checks
                 and attempt to save the match regardless of data completeness. Use
                 with caution.
+            acknowledged (Collection[str], optional): Keys of one-time warnings
+                (an injury) the user has already accepted; they are not raised
+                again.
 
         Raises:
             IncompleteDataError: If the match overview payload is missing or
@@ -114,21 +150,18 @@ class MatchService:
 
         normalized_performances = player_performances or []
 
-        discrepancies, anomalies, impossible = self._collect_findings(
-            match_overview, normalized_performances, force_save
+        findings = self._collect_findings(
+            match_overview, normalized_performances, force_save, acknowledged
         )
-        if discrepancies or anomalies or impossible:
-            logger.warning(
-                "Match findings: discrepancies=%s anomalies=%s impossible=%s",
-                discrepancies,
-                anomalies,
-                impossible,
-            )
+        if findings:
+            logger.warning("Match findings: %s", findings)
             raise DataDiscrepancyError(
                 "Mismatch between team totals and player sums.",
-                discrepancies=discrepancies,
-                anomalies=anomalies,
-                impossible=impossible,
+                discrepancies=findings.discrepancies,
+                anomalies=findings.anomalies,
+                impossible=findings.impossible,
+                unavailable=findings.unavailable,
+                one_time_keys=findings.one_time_keys,
             )
 
         logger.info(
@@ -156,24 +189,27 @@ class MatchService:
         overview: MatchOverviewPayload,
         performances: PlayerPerformanceBuffer,
         force_save: bool,
-    ) -> tuple[dict[str, dict[str, int | float]], list[str], list[str]]:
+        acknowledged: Collection[str],
+    ) -> _Findings:
         """Gather everything that should stop or question a match save.
+
+        Impossible facts (including a player who was not at the club) are always
+        gathered. The overridable ones are skipped when `force_save` is True.
 
         Args:
             overview (MatchOverviewPayload): The match overview being saved.
             performances (PlayerPerformanceBuffer): Its player performances.
             force_save (bool): When True, only impossible facts are reported.
+            acknowledged (Collection[str]): One-time warnings already accepted.
 
         Returns:
-            tuple: The team-total discrepancies, the unusual facts (anomalies) and
-            the impossible facts, in that order.
+            _Findings: Team-total discrepancies, unusual facts (anomalies),
+            impossible facts, players not at the club and one-time warning keys.
         """
-        discrepancies: dict[str, dict[str, int | float]] = {}
-        anomalies: list[str] = []
-        impossible: list[str] = []
+        findings = _Findings()
 
         if performances and not force_save:
-            discrepancies = self._check_stat_cohesion(overview, performances)
+            findings.discrepancies = self._check_stat_cohesion(overview, performances)
 
         side = self._club_side(overview) if performances else None
         if side is not None:
@@ -184,19 +220,119 @@ class MatchService:
             club_score = _score(overview, side)
             opponent_score = _score(overview, "away" if side == "home" else "home")
             issues = match_impossible_issues(club_score, outfield)
-            impossible = [issue.message for issue in issues]
+            findings.impossible = [issue.message for issue in issues]
             if not force_save:
-                anomalies = match_anomalies(
+                findings.anomalies = match_anomalies(
                     club_score, opponent_score, outfield, keepers
                 )
             self._add_review_rows(
-                discrepancies, issues, overview, side, outfield, club_score
+                findings.discrepancies, issues, overview, side, outfield, club_score
             )
+
+        if performances:
+            messages, findings.unavailable = self._availability_findings(
+                overview, performances
+            )
+            findings.impossible += messages
+            if not force_save:
+                notes, findings.one_time_keys = self._injury_findings(
+                    overview, performances, acknowledged
+                )
+                findings.anomalies += notes
 
         duplicate = None if force_save else self._duplicate_note(overview)
         if duplicate is not None:
-            anomalies.append(duplicate)
-        return discrepancies, anomalies, impossible
+            findings.anomalies.append(duplicate)
+        return findings
+
+    def _availability_findings(
+        self, overview: MatchOverviewPayload, performances: PlayerPerformanceBuffer
+    ) -> tuple[list[str], dict[int, str]]:
+        """Find performers who were not at the club on the match date.
+
+        A player cannot play for a club they have not joined, have left, or are on
+        loan away from, so this is an impossible fact. Players whose history cannot
+        be told (undated loan-outs from before dates were recorded) are skipped.
+
+        Returns:
+            tuple: One sentence per such player, and their ids mapped to names.
+        """
+        played_on = _match_date(overview)
+        if played_on is None:
+            return [], {}
+        messages: list[str] = []
+        unavailable: dict[int, str] = {}
+        for performance in performances:
+            player_id = performance.get("player_id")
+            if not isinstance(player_id, int):
+                continue
+            player = self.data_manager.find_player_by_id(player_id)
+            if player is None or player.was_at_club_on(played_on) is not False:
+                continue
+            name = str(performance.get("player_name") or player.name.title())
+            note = player.club_status_note_on(played_on)
+            detail = f" ({note})" if note else ""
+            messages.append(
+                f"{name} wasn't at the club on {played_on:%d/%m/%y}{detail}."
+            )
+            unavailable[player_id] = name
+        return messages, unavailable
+
+    def _injury_findings(
+        self,
+        overview: MatchOverviewPayload,
+        performances: PlayerPerformanceBuffer,
+        acknowledged: Collection[str],
+    ) -> tuple[list[str], list[str]]:
+        """Find performers who played implausibly soon after a recorded injury.
+
+        Args:
+            overview (MatchOverviewPayload): The match being saved.
+            performances (PlayerPerformanceBuffer): Its player performances.
+            acknowledged (Collection[str]): Injury keys the user already accepted.
+
+        Returns:
+            tuple: One sentence per injury, and the keys that identify them so they
+            can be acknowledged once and not asked about for every later match.
+        """
+        played_on = _match_date(overview)
+        if played_on is None:
+            return [], []
+        notes: list[str] = []
+        keys: list[str] = []
+        for performance in performances:
+            player_id = performance.get("player_id")
+            if not isinstance(player_id, int):
+                continue
+            player = self.data_manager.find_player_by_id(player_id)
+            if player is None:
+                continue
+            for injury in player.injury_history:
+                if not played_during_injury(
+                    injury.in_game_date,
+                    injury.time_out,
+                    injury.time_out_unit,
+                    played_on,
+                ):
+                    continue
+                key = f"injury:{player.id}:{injury.datetime.isoformat()}"
+                if key in acknowledged:
+                    continue
+                back = injury_return_date(
+                    injury.in_game_date, injury.time_out, injury.time_out_unit
+                )
+                name = str(performance.get("player_name") or player.name.title())
+                notes.append(
+                    f"{name} is recorded injured since "
+                    f"{injury.in_game_date:%d/%m/%y} ({injury.injury_detail}, "
+                    f"{injury.time_out} {injury.time_out_unit.lower()}, back around "
+                    f"{back:%d/%m/%y}) but played on {played_on:%d/%m/%y}. Check "
+                    "the injury's date or length."
+                    if back is not None
+                    else f"{name} played on {played_on:%d/%m/%y} during an injury."
+                )
+                keys.append(key)
+        return notes, keys
 
     def _club_side(
         self, overview: MatchOverviewPayload

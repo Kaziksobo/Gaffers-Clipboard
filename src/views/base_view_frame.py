@@ -30,6 +30,7 @@ import customtkinter as ctk
 
 from src.contracts.ui import (
     AlertOption,
+    AppearanceFloorControllerProtocol,
     AttributeHistoryDateControllerProtocol,
     BaseViewControllerProtocol,
     BaseViewThemeProtocol,
@@ -431,21 +432,22 @@ class BaseViewFrame(ctk.CTkFrame):
 
     def show_discrepancy_alert(
         self, error: DataDiscrepancyError
-    ) -> Literal["force", "review", "back"]:
+    ) -> tuple[Literal["force", "review", "back", "remove"], int | None]:
         """Tell the user what is wrong with a match and ask what to do.
 
         Three kinds of finding can be listed. Impossible facts cannot be saved at
-        all, so the only choice is to review the data. Team totals that do not
+        all: the user can review the stats, or (for a player who was not at the
+        club) remove that player from the match or go back. Team totals that do not
         match the players' sums can be force-saved or reviewed. Unusual facts on
-        their own (an own goal, a possible duplicate match) can be saved anyway or
-        the user can go back.
+        their own (an own goal, an injury, a possible duplicate match) can be saved
+        anyway or the user can go back.
 
         Args:
             error (DataDiscrepancyError): The findings raised by the match save.
 
         Returns:
-            Literal["force", "review", "back"]: `force` to save the match anyway,
-            `review` to open the review screen, `back` to stay and fix it.
+            tuple: The chosen action (`force`, `review`, `back` or `remove`) and,
+            for `remove`, the id of the player to remove from the match.
         """
         sections: list[str] = []
         if error.impossible:
@@ -476,12 +478,7 @@ class BaseViewFrame(ctk.CTkFrame):
 
         body = "\n\n".join(sections) or "- No details available."
         if error.impossible:
-            self.show_warning(
-                title="Match Can't Be Saved Yet",
-                message=f"{body}\n\nOpen the review screen to correct the entries.",
-                options=["Review Match Data"],
-            )
-            return "review"
+            return self._ask_about_impossible(error, body)
         if error.discrepancies:
             result = self.show_warning(
                 title="Stat Discrepancies Found",
@@ -491,20 +488,57 @@ class BaseViewFrame(ctk.CTkFrame):
                 ),
                 options=["Force Save Match", "Review Match Data"],
             )
-            return "force" if result == "Force Save Match" else "review"
+            return ("force" if result == "Force Save Match" else "review"), None
         result = self.show_warning(
             title="Check This Match",
             message=f"{body}\n\nSave the match anyway?",
             options=["Save Anyway", "Go Back"],
         )
-        return "force" if result == "Save Anyway" else "back"
+        return ("force" if result == "Save Anyway" else "back"), None
+
+    def _ask_about_impossible(
+        self, error: DataDiscrepancyError, body: str
+    ) -> tuple[Literal["review", "back", "remove"], int | None]:
+        """Ask what to do about facts that make the match impossible to save.
+
+        A player who was not at the club can be removed from this match; stats that
+        cannot be right are corrected on the review screen. Returns the choice.
+        """
+        removals = {
+            f"Remove {name} from this match": player_id
+            for player_id, name in error.unavailable.items()
+        }
+        needs_review = len(error.impossible) > len(error.unavailable)
+        options = list(removals)
+        if needs_review or not removals:
+            options.append("Review Match Data")
+        if removals:
+            options.append("Go Back")
+        advice = (
+            "Remove the player from this match, or go back and correct the "
+            "player's club history (for example the date they were signed or "
+            "loaned in)."
+            if removals
+            else "Open the review screen to correct the entries."
+        )
+        result = self.show_warning(
+            title="Match Can't Be Saved Yet",
+            message=f"{body}\n\n{advice}",
+            options=options,
+        )
+        if result in removals:
+            return "remove", removals[result]
+        if result == "Go Back":
+            return "back", None
+        return "review", None
 
     def handle_match_discrepancy(self, error: DataDiscrepancyError) -> None:
         """Resolve a match save that was stopped by a `DataDiscrepancyError`.
 
-        Shows the findings and then force-saves, opens the review screen or stays,
-        as the user chooses. A force-save that is refused again (an impossible fact
-        found at the final check) is shown the same way instead of failing.
+        Shows the findings and then force-saves, opens the review screen, removes
+        a player who was not at the club, or stays, as the user chooses. A save that
+        is refused again (an impossible fact found at the final check) is shown the
+        same way instead of failing.
 
         Args:
             error (DataDiscrepancyError): The findings raised by the match save.
@@ -515,34 +549,53 @@ class BaseViewFrame(ctk.CTkFrame):
             error.anomalies,
             error.impossible,
         )
-        choice = self.show_discrepancy_alert(error)
-        if choice == "back":
+        action, player_id = self.show_discrepancy_alert(error)
+        if action == "back":
             return
-        if choice == "review" or not isinstance(
-            self.controller, MatchSaveControllerProtocol
-        ):
+        if not isinstance(self.controller, MatchSaveControllerProtocol):
             self.controller.show_frame(
                 self.controller.get_frame_class("MatchReviewFrame")
             )
             return
+        if action == "review":
+            self.controller.show_frame(
+                self.controller.get_frame_class("MatchReviewFrame")
+            )
+            return
+        self._save_after_choice(
+            force_save=action == "force",
+            remove_player_id=player_id if action == "remove" else None,
+        )
+
+    def _save_after_choice(
+        self, *, force_save: bool, remove_player_id: int | None = None
+    ) -> None:
+        """Save the staged match after the user chose to, or removed a player.
+
+        Args:
+            force_save (bool): Whether to save past the overridable findings.
+            remove_player_id (int | None): A player to drop from the match first.
+
+        Findings that appear again are handed back to `handle_match_discrepancy`.
+        """
+        if not isinstance(self.controller, MatchSaveControllerProtocol):
+            return
+        if remove_player_id is not None:
+            self.controller.remove_player_from_buffer(remove_player_id)
         try:
-            self.controller.save_buffered_match(force_save=True)
+            self.controller.save_buffered_match(force_save=force_save)
             self.controller.show_frame(
                 self.controller.get_frame_class("MatchAddedFrame")
             )
         except DataDiscrepancyError as again:
             self.handle_match_discrepancy(again)
-        except Exception as forced_save_error:
-            logger.error(
-                "Error while force-saving the match: %s",
-                forced_save_error,
-                exc_info=True,
-            )
+        except Exception as save_error:
+            logger.error("Error while saving the match: %s", save_error, exc_info=True)
             self.show_error(
                 "Error Saving Match",
                 (
-                    "An error occurred while force-saving the match data: "
-                    f"\n{forced_save_error!s}\n\nPlease try again."
+                    "An error occurred while saving the match data: "
+                    f"\n{save_error!s}\n\nPlease try again."
                 ),
             )
 
@@ -1115,6 +1168,7 @@ class BaseViewFrame(ctk.CTkFrame):
         check_injury_floor: bool = False,
         check_suspension_floor: bool = False,
         check_career_floor: bool = True,
+        check_appearance_floor: bool = False,
     ) -> bool:
         """Validate in-game date format and sense-check it against known history.
 
@@ -1139,6 +1193,9 @@ class BaseViewFrame(ctk.CTkFrame):
            existed in the save) — same rationale as the injury floor check.
         5. Unless `check_career_floor` is False, soft-warns when the date
            predates the active career's starting season.
+        6. If `check_appearance_floor` is set, soft-warns when the date is before
+           the player's last saved match appearance (a player cannot be sold, or
+           sent out on loan, before a match they then played in).
 
         Args:
             date_str (str): The user-provided date string.
@@ -1158,6 +1215,8 @@ class BaseViewFrame(ctk.CTkFrame):
             check_suspension_floor (bool): If True, warn when the date is
                 before the player's most recent suspension or earliest
                 attribute snapshot.
+            check_appearance_floor (bool): If True, warn when the date is before
+                the player's last saved match appearance.
             check_career_floor (bool): If True, warn when the date predates the
                 active career's starting season.
 
@@ -1191,6 +1250,11 @@ class BaseViewFrame(ctk.CTkFrame):
             return False
 
         if check_suspension_floor and not self._check_suspension_date_floor(
+            date_str, parsed, player_name, player_id
+        ):
+            return False
+
+        if check_appearance_floor and not self._check_appearance_floor(
             date_str, parsed, player_name, player_id
         ):
             return False
@@ -1563,6 +1627,40 @@ class BaseViewFrame(ctk.CTkFrame):
             floor_description=(
                 f"{player_name or 'the player'}'s most recent suspension or "
                 "earliest recorded attributes"
+            ),
+        )
+
+    def _check_appearance_floor(
+        self,
+        date_str: str,
+        parsed: datetime,
+        player_name: str | None,
+        player_id: int | None,
+    ) -> bool:
+        """Soft-warn when a transfer is dated before the player's last match.
+
+        Args:
+            date_str (str): The original user-provided date string, for messaging.
+            parsed (datetime): The parsed date being validated.
+            player_name (str | None): Display name of the player, for messages.
+            player_id (int | None): Id of the player this date concerns.
+
+        Returns:
+            bool: True if on or after the player's last appearance (or there is
+            none, or the controller cannot tell) or the user confirmed the warning.
+        """
+        if player_id is None or not isinstance(
+            self.controller, AppearanceFloorControllerProtocol
+        ):
+            return True
+        return self._check_history_date_floor(
+            date_str=date_str,
+            parsed=parsed,
+            floor=self.controller.get_last_appearance_date(player_id),
+            warning_key="in_game_date_appearance_floor",
+            title="Date Before Last Match",
+            floor_description=(
+                f"{player_name or 'the player'}'s last match appearance"
             ),
         )
 

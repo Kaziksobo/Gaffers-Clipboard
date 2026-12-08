@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from types import SimpleNamespace
 from typing import Any
 
@@ -257,6 +258,7 @@ def _host(
     warnings: list[dict[str, Any]] = []
     errors: list[tuple[Any, ...]] = []
     saves: list[bool] = []
+    removed: list[int] = []
     frames: list[str] = []
     pending = list(raises or [])
 
@@ -269,11 +271,13 @@ def _host(
         warnings=warnings,
         errors=errors,
         saves=saves,
+        removed=removed,
         frames=frames,
         show_warning=lambda **kwargs: (warnings.append(kwargs), answer)[1],
         show_error=lambda *args: errors.append(args),
         controller=SimpleNamespace(
             save_buffered_match=save_buffered_match,
+            remove_player_from_buffer=removed.append,
             show_frame=frames.append,
             get_frame_class=lambda name: name,
         ),
@@ -283,6 +287,12 @@ def _host(
     )
     host.handle_match_discrepancy = lambda error: (
         BaseViewFrame.handle_match_discrepancy(host, error)
+    )
+    host._ask_about_impossible = lambda error, body: (
+        BaseViewFrame._ask_about_impossible(host, error, body)
+    )
+    host._save_after_choice = lambda **kwargs: BaseViewFrame._save_after_choice(
+        host, **kwargs
     )
     return host
 
@@ -295,7 +305,7 @@ def test_impossible_findings_only_offer_the_review_screen() -> None:
     """With an impossible fact there is no way to force-save."""
     host = _host(answer="Review Match Data")
 
-    choice = BaseViewFrame.show_discrepancy_alert(
+    choice, _ = BaseViewFrame.show_discrepancy_alert(
         host,
         _error(impossible=["Players' goals (3) are more than the club scored (1)."]),
     )
@@ -311,16 +321,12 @@ def test_total_mismatches_offer_force_save_or_review() -> None:
     force = _host(answer="Force Save Match")
     review = _host(answer="Review Match Data")
 
-    assert (
-        BaseViewFrame.show_discrepancy_alert(force, _error(discrepancies=discrepancies))
-        == "force"
-    )
-    assert (
-        BaseViewFrame.show_discrepancy_alert(
-            review, _error(discrepancies=discrepancies)
-        )
-        == "review"
-    )
+    assert BaseViewFrame.show_discrepancy_alert(
+        force, _error(discrepancies=discrepancies)
+    ) == ("force", None)
+    assert BaseViewFrame.show_discrepancy_alert(
+        review, _error(discrepancies=discrepancies)
+    ) == ("review", None)
     assert force.warnings[0]["options"] == ["Force Save Match", "Review Match Data"]
     assert "team total = 10, player sum = 7 (strict)" in force.warnings[0]["message"]
 
@@ -335,7 +341,7 @@ def test_anomalies_alone_offer_save_anyway_or_go_back(
     """Unusual facts with no total mismatch do not send the user to a blank grid."""
     host = _host(answer=answer)
 
-    choice = BaseViewFrame.show_discrepancy_alert(
+    choice, _ = BaseViewFrame.show_discrepancy_alert(
         host, _error(anomalies=["A match on 10/05/25 is already saved."])
     )
 
@@ -402,3 +408,110 @@ def test_show_rule_violations_warns_only_when_there_are_violations() -> None:
         is False
     )
     assert "- Goals (8) should not be greater" in loud.warnings[0]["message"]
+
+
+# ---------------------------------------------------------------------------
+# A player who was not at the club cannot be force-saved, only removed
+# ---------------------------------------------------------------------------
+
+_NOT_AT_CLUB = [
+    "Vitor Reis wasn't at the club on 16/08/26 (first at the club on 31/08/26)."
+]
+
+
+def _unavailable_error() -> DataDiscrepancyError:
+    return _error(impossible=_NOT_AT_CLUB, unavailable={33: "Vitor Reis"})
+
+
+def test_an_unavailable_player_offers_removal_or_going_back() -> None:
+    """The user can remove the player from the match or go back, never force-save."""
+    host = _host(answer="Remove Vitor Reis from this match")
+
+    action = BaseViewFrame.show_discrepancy_alert(host, _unavailable_error())
+
+    assert action == ("remove", 33)
+    assert host.warnings[0]["options"] == [
+        "Remove Vitor Reis from this match",
+        "Go Back",
+    ]
+    assert "correct the player's club history" in host.warnings[0]["message"]
+
+
+def test_going_back_from_an_unavailable_player_changes_nothing() -> None:
+    """Go Back stays put without saving or removing anyone."""
+    host = _host(answer="Go Back")
+
+    BaseViewFrame.handle_match_discrepancy(host, _unavailable_error())
+
+    assert host.removed == [] and host.saves == [] and host.frames == []
+
+
+def test_removing_an_unavailable_player_drops_them_and_saves_without_force() -> None:
+    """Removal drops the player's stats and saves normally (not forced)."""
+    host = _host(answer="Remove Vitor Reis from this match")
+
+    BaseViewFrame.handle_match_discrepancy(host, _unavailable_error())
+
+    assert host.removed == [33]
+    assert host.saves == [False]
+    assert host.frames == ["MatchAddedFrame"]
+
+
+def test_other_impossible_facts_alongside_an_unavailable_player_add_review() -> None:
+    """If stats are also impossible, the review screen is offered too."""
+    host = _host(answer="Review Match Data")
+    error = _error(
+        impossible=[
+            *_NOT_AT_CLUB,
+            "The players' goals (3) are more than the club scored (1).",
+        ],
+        unavailable={33: "Vitor Reis"},
+    )
+
+    action = BaseViewFrame.show_discrepancy_alert(host, error)
+
+    assert action == ("review", None)
+    assert host.warnings[0]["options"] == [
+        "Remove Vitor Reis from this match",
+        "Review Match Data",
+        "Go Back",
+    ]
+
+
+# ---------------------------------------------------------------------------
+# DataManager.get_player_appearance_dates
+# ---------------------------------------------------------------------------
+
+
+def test_appearance_dates_list_each_match_the_player_played_in(
+    loaded_data_manager: DataManager,
+) -> None:
+    """Only matches with a performance by the player count, oldest first."""
+    dm = loaded_data_manager
+    keeper = _keeper(dm, date="01/08/24")
+    other = _keeper(dm, name="Second Keeper", date="01/08/24")
+    performance = {
+        "performance_type": "GK",
+        "player_id": keeper,
+        "player_name": "David Raya",
+        "shots_against": 1,
+        "shots_on_target": 1,
+        "saves": 1,
+        "goals_conceded": 0,
+        "save_success_rate": 100,
+        "punch_saves": 0,
+        "rush_saves": 0,
+        "penalty_saves": 0,
+        "penalty_goals_conceded": 0,
+        "shoot_out_saves": 0,
+        "shoot_out_goals_conceded": 0,
+    }
+    dm.add_match(_overview(date="20/09/24"), [performance])  # type: ignore[list-item]
+    dm.add_match(_overview(date="10/09/24", away="Betis"), [performance])  # type: ignore[list-item]
+    dm.add_match(_overview(date="30/09/24", away="Girona"), [])
+
+    assert dm.get_player_appearance_dates(keeper) == [
+        datetime(2024, 9, 10),
+        datetime(2024, 9, 20),
+    ]
+    assert dm.get_player_appearance_dates(other) == []

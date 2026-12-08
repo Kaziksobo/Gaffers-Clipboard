@@ -269,6 +269,7 @@ class LeftPlayerFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
         failure_title: str,
         failure_message: str,
         confirm: Callable[[PlayerChoice, str], bool] | None = None,
+        check_appearance_floor: bool = True,
     ) -> None:
         """Run a dated transfer action for the selected player.
 
@@ -288,12 +289,17 @@ class LeftPlayerFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
                 replaced with the player's name.
             confirm (Callable[[PlayerChoice, str], bool] | None): Called with the
                 player and date after validation; return False to abandon.
+            check_appearance_floor (bool): Warn when the date is before the
+                player's last match appearance. Off for buying a loaned player,
+                who plays on after the purchase.
         """
         player: PlayerChoice | None = self._get_player()
         if player is None:
             return
 
-        in_game_date: str | None = self._get_in_game_date()
+        in_game_date: str | None = self._get_in_game_date(
+            player, check_appearance_floor=check_appearance_floor
+        )
         if in_game_date is None:
             return
 
@@ -440,6 +446,7 @@ class LeftPlayerFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
             success_message="{name} has been bought permanently.",
             failure_title="Purchase Failed",
             failure_message="Failed to buy {name}. Please try again.",
+            check_appearance_floor=False,
         )
 
     def _get_player(self) -> PlayerChoice | None:
@@ -461,17 +468,31 @@ class LeftPlayerFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
 
         return player
 
-    def _get_in_game_date(self) -> str | None:
+    def _get_in_game_date(
+        self, player: PlayerChoice, *, check_appearance_floor: bool
+    ) -> str | None:
         """Read and validate the in-game date required for transfer actions.
 
-        Returns ``None`` when the current entry fails shared date validation.
+        Besides the usual date checks, warns when the date is before the player's
+        last match appearance, which would put the transfer before a match they
+        played in.
+
+        Args:
+            player (PlayerChoice): The player the transfer is for.
+            check_appearance_floor (bool): Whether to check the last appearance.
 
         Returns:
             str | None: Validated in-game date string, or None when invalid.
         """
         in_game_date_str: str = self.in_game_date_entry.get().strip()
 
-        if not self.validate_in_game_date(in_game_date_str, reference_kind="sell"):
+        if not self.validate_in_game_date(
+            in_game_date_str,
+            reference_kind="sell",
+            player_name=player["label"],
+            player_id=player["id"],
+            check_appearance_floor=check_appearance_floor,
+        ):
             return None
 
         return in_game_date_str

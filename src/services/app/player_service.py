@@ -41,7 +41,12 @@ from src.contracts.backend import (
 from src.data_manager import DataManager
 from src.exceptions import DataPersistenceError, IncompleteDataError
 from src.schemas import Player, PositionType
-from src.utils import parse_in_game_date_string
+from src.utils import (
+    injury_return_date,
+    parse_in_game_date_string,
+    played_during_injury,
+    safe_int_conversion,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -159,6 +164,76 @@ class PlayerService:
         except ValueError:
             date_text = in_game_date
         return f"{name} on {date_text}"
+
+    def injury_return_preview(self, in_game_date: str, time_out: str, unit: str) -> str:
+        """Describe when a typed injury is stated to end, for the form's preview.
+
+        Args:
+            in_game_date (str): The injury date as typed.
+            time_out (str): The time out as typed.
+            unit (str): `Days`, `Weeks` or `Months`.
+
+        Returns:
+            str: `Back around dd/mm/yy`, or an empty string while any of the three
+            is blank or unreadable.
+        """
+        amount = safe_int_conversion(time_out)
+        if not in_game_date.strip() or amount is None or amount <= 0:
+            return ""
+        try:
+            start = parse_in_game_date_string(in_game_date.strip())
+        except ValueError:
+            return ""
+        end = injury_return_date(start, amount, unit)
+        return "" if end is None else f"Back around {end:%d/%m/%y}"
+
+    def injury_played_through_warning(
+        self, player_id: int, in_game_date: str, time_out: str, unit: str
+    ) -> str | None:
+        """Say whether a typed injury contradicts matches the player has played.
+
+        A player who appears in a match well inside the stated time out (before 60%
+        of it) means the date or the length was probably typed wrongly, for example
+        the wrong year.
+
+        Args:
+            player_id (int): The injured player's id.
+            in_game_date (str): The injury date as typed.
+            time_out (str): The time out as typed.
+            unit (str): `Days`, `Weeks` or `Months`.
+
+        Returns:
+            str | None: A sentence naming the first such match, or None.
+        """
+        amount = safe_int_conversion(time_out)
+        if amount is None or amount <= 0:
+            return None
+        try:
+            start = parse_in_game_date_string(in_game_date.strip())
+        except ValueError:
+            return None
+        for played_on in self._data_manager.get_player_appearance_dates(player_id):
+            if played_during_injury(start, amount, unit, played_on):
+                days = (played_on.date() - start.date()).days
+                return (
+                    f"This player played a match on {played_on:%d/%m/%y}, only "
+                    f"{days} day{'s' if days != 1 else ''} after an injury of "
+                    f"{amount} {unit.lower()} from {start:%d/%m/%y}. Check the "
+                    "date and the length."
+                )
+        return None
+
+    def get_last_appearance_date(self, player_id: int) -> datetime | None:
+        """Return the in-game date of the player's latest saved match, or None.
+
+        Args:
+            player_id (int): The player's id.
+
+        Returns:
+            datetime | None: The date of the last match they appeared in.
+        """
+        dates = self._data_manager.get_player_appearance_dates(player_id)
+        return dates[-1] if dates else None
 
     def add_injury_record(
         self,

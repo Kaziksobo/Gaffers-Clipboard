@@ -1127,6 +1127,29 @@ class DataManager:
                 return match
         return None
 
+    def get_player_appearance_dates(self, player_id: int) -> list[datetime]:
+        """Return the in-game dates of every saved match a player appeared in.
+
+        Reads the in-memory cache after a refresh; never writes. Used to check a
+        transfer or an injury against the matches the player actually played.
+
+        Args:
+            player_id (int): The player's id.
+
+        Returns:
+            list[datetime]: One date per match with a performance by the player,
+            oldest first.
+        """
+        self.refresh_matches()
+        return sorted(
+            match.data.in_game_date
+            for match in self.matches
+            if any(
+                performance.player_id == player_id
+                for performance in match.player_performances
+            )
+        )
+
     def add_match(
         self,
         match_data: MatchOverviewPayload,

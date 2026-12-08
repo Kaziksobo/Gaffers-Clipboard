@@ -139,6 +139,17 @@ class MatchSaveControllerProtocol(Protocol):
     def save_buffered_match(self, force_save: bool = False) -> None:
         """Persist the staged match; `force_save` skips only the overridable checks."""
 
+    def remove_player_from_buffer(self, player_id: int) -> None:
+        """Drop a player's staged performance from the match."""
+
+
+@runtime_checkable
+class AppearanceFloorControllerProtocol(Protocol):
+    """Optional controller capability for checking transfer dates against matches."""
+
+    def get_last_appearance_date(self, player_id: int) -> datetime | None:
+        """Return the in-game date of the player's last saved match, or None."""
+
 
 @runtime_checkable
 class RepeatedSnapshotControllerProtocol(Protocol):
@@ -285,6 +296,16 @@ class InjuryRecordControllerProtocol(Protocol):
         injury_data: InjuryDataPayload,
     ) -> None:
         """Persist an injury record for the selected player."""
+
+    def get_injury_return_preview(
+        self, in_game_date: str, time_out: str, unit: str
+    ) -> str:
+        """Return `Back around dd/mm/yy` for a typed injury, or empty if incomplete."""
+
+    def get_injury_played_through_warning(
+        self, player_id: int, in_game_date: str, time_out: str, unit: str
+    ) -> str | None:
+        """Return a sentence if the player played too soon after the typed injury."""
 
 
 @runtime_checkable
