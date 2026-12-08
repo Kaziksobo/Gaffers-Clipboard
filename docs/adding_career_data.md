@@ -17,6 +17,17 @@ checks this (ignoring stored `match_rating`, which is stripped anyway).
 
 ## Steps
 
+### 0. Audit the export (optional but worth it)
+
+```powershell
+uv run python scripts/audit_career.py "C:\path\to\ipswich_3"
+```
+
+Read-only. Lists everything the app would question: stats that break a rule, players who were not at the club
+or were injured when they played, goals that do not match the scoreline, duplicates, near-identical names and
+more, grouped as IMPOSSIBLE, CHECK and INFO. It exits with 1 when anything is IMPOSSIBLE, so fix those in the
+export before importing; CHECK items are worth a look against the game.
+
 ### 1. Dry-run the import (optional but cheap)
 
 ```powershell
