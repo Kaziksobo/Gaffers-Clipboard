@@ -101,6 +101,8 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 - `check_early_loan_end(player_id, in_game_date)` → `datetime | None` — the scheduled loan end if the given date is before it (for the early-end warning)
 - `player_has_financial_data(player_id)` → `bool` — whether the player has any financial snapshot; the add-player forms use it to offer adding financials after a save
 - `queue_financial_player(player_id)` / `consume_queued_financial_player()` → `int | None` — carry a player id to `AddFinancialFrame` so it opens with that player selected (consuming clears the queue)
+- `get_financial_entry_warnings(player_id, financial_data, in_game_date)` → `list[str]` — typed wage or market value more than 5x above or below the player's last entry, or a release clause below the market value (soft warnings; blank fields are not compared)
+- `describe_repeated_attribute_snapshot()` → `str | None` — text such as `Name on dd/mm/yy` when the buffered attributes and date are identical to the player's latest update (the same screen saved twice); `None` otherwise or for a new player
 
 **Match workflow:**
 - `process_match_stats()` — OCR the match overview screen
@@ -113,7 +115,7 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 - `get_match_review_context()` — retrieve staged match for review
 - `submit_match_corrections(...)` — apply user edits from review frame
 - `cancel_match_review()`
-- `save_buffered_match(force_save)` — validate and persist the staged match
+- `save_buffered_match(force_save)` — validate and persist the staged match. Raises `DataDiscrepancyError` carrying `discrepancies` (team totals that differ from the players' sums), `anomalies` (unusual but possible: an own goal, a goalkeeper total that differs from the opponent's score, assists above the club's goals, a possible duplicate match) and `impossible` (players scoring more than the club, or a player with more goals than shots). `force_save=True` skips the first two but **never** the impossible ones
 - `get_latest_match_in_game_date()` → `datetime | None`
 - `get_squad_form()` → `dict[int, PlayerForm]` — current form for every player, keyed by player id
 - `get_player_form(player_id)` → `PlayerForm | None`
@@ -130,13 +132,15 @@ App (src/app.py)                    ← sole view interactor, sole orchestrator
 
 **Players:**
 - `find_player_by_id(player_id)` → `Player | None`; `find_players_by_name(name)` → `list[Player]` (names are not unique)
+- `is_repeat_attribute_snapshot(player_id, player_ui_data, position, in_game_date, is_gk)` → `bool` — builds, without saving, the snapshot a save would create and compares it with the player's latest (entry time ignored)
 - `add_or_update_player(..., player_id=None)` → `int` — upsert a player record: `None` always creates a new player (even if the name is taken), an id updates or re-signs that player; returns the saved id
 - `add_financial_data(player_id, financial_data: FinancialDataPayload, in_game_date)` / `add_injury_record(...)` — the financial payload carries the resolved `contract_expiry` date (or None)
 - `sell_player(...)` / `retire_player(...)` / `loan_out_player(...)` / `return_loan_player(...)` / `end_loan_in_player(...)` / `buy_loaned_player(...)` — each appends a dated `PlayerMovement`. Every dated write (`add_or_update_player`, `add_financial_data`, `add_injury_record`, `add_suspension_record`, `add_match`, and the transfer methods) first ends any loan whose scheduled end is on or before that write's date, skipping the player(s) the write is about
 - `refresh_players()` — reload players from disk into memory cache
 
 **Matches:**
-- `add_match(...)` — validate and persist a complete match record
+- `add_match(...)` — validate and persist a complete match record. Unknown player ids are refused before anything is written (loans are only settled afterwards)
+- `find_matching_match(in_game_date, home, away, home_score, away_score)` → `Match | None` — a saved match with the same date, teams (normalized) and score, for the duplicate warning
 - `get_latest_match_in_game_date()` → `datetime | None`
 - `get_player_rating_histories(player_ids)` → `list[PlayerRatingHistory]` — rated appearances per player, for form scoring and reliable ratings
 - `refresh_matches()` — reload matches from disk into memory cache
@@ -235,6 +239,7 @@ Key validation rules already enforced:
 - `tackles_won` cannot exceed `tackles`
 - Goals cannot exceed shots (enforced in app service layer)
 - Dates accept both UI format (`dd/mm/yy`, `dd/mm/yyyy`) and ISO format for JSON round-tripping
+- `src/utils.py` holds the pure stat rules (`outfield_pair_violations`, `rate_count_violations`, `goalkeeper_pair_violations`, `match_impossible_issues`, `match_anomalies`): the rules about stats that cannot all be true (goals <= shots, assists <= passes, sprint <= distance, saves <= shots on target <= shots against, a rate is 0 when its count is 0) and the match-level impossible / unusual facts. The entry forms, the match review screen and `MatchService.save_match` all call it, so a rule cannot be bypassed on one screen. Only things the user can fix on the review screen (outfield goals and shots) are *impossible*; keeper and assist checks are overridable warnings. Correcting a count to 0 on the review screen zeroes its rate (`BufferService.update_player_performance`)
 - Match and sell dates get a soft (dismissible) warning when they fall too long after the latest match: `max_days_after_latest_match()` in `src/utils.py` allows 30 days within the same season (seasons start on 1 July) and 120 days into a later one. Attribute and financial snapshot dates keep a flat 365 days
 - `match_rating: float | None` stores the custom algorithm output (0.0–10.0), not EA's native rating
 
@@ -350,7 +355,7 @@ src/
 ├── exceptions.py       # Custom exception hierarchy
 ├── logging_config.py   # Logging setup
 ├── theme.py            # CustomTkinter theming
-└── utils.py            # Shared utilities
+└── utils.py            # Shared utilities (incl. the pure stat-consistency rules)
 
 docs/                   # Whitepapers, roadmap, mockups (Obsidian vault)
 workshop/               # Dev-only notebooks and scratch files (excluded from lint/type)
