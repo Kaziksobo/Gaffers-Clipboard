@@ -90,3 +90,45 @@ def test_ratings_status_is_accurate(
         assert all(r is None for r in ratings)
     else:
         assert any(r is not None for r in ratings)
+
+
+def test_career_has_no_impossible_stats(
+    career_name: str, careers: dict[str, CareerRecords]
+) -> None:
+    """No saved match breaks a rule the app now refuses to save.
+
+    Covers the shared stat rules (goals above shots, a rate above 0 with a count of
+    0, assists above passes, sprinted above covered) and the match-level impossible
+    facts (players scoring more than the club). Own goals (players scoring fewer
+    than the club) are possible and are not checked here.
+    """
+    from src.utils import (
+        goalkeeper_pair_violations,
+        match_impossible_issues,
+        outfield_pair_violations,
+        rate_count_violations,
+    )
+
+    career = careers[career_name]
+    problems: list[str] = []
+    for match in career.matches:
+        data = match["data"]
+        side = "home" if data["home_team_name"] == career.club else "away"
+        outfield = [
+            p
+            for p in match["player_performances"]
+            if p["performance_type"] == "Outfield"
+        ]
+        for performance in match["player_performances"]:
+            checks = (
+                outfield_pair_violations(performance)
+                + rate_count_violations(performance)
+                if performance["performance_type"] == "Outfield"
+                else goalkeeper_pair_violations(performance)
+            )
+            problems += [f"match {match['id']}: {text}" for text in checks]
+        problems += [
+            f"match {match['id']}: {issue.message}"
+            for issue in match_impossible_issues(data[f"{side}_score"], outfield)
+        ]
+    assert not problems, "\n".join(problems)

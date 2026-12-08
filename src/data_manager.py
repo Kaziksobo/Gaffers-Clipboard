@@ -633,6 +633,47 @@ class DataManager:
         """
         return self._player_service.find_players_by_name(self.players, name)
 
+    def is_repeat_attribute_snapshot(
+        self,
+        player_id: int,
+        player_ui_data: PlayerAttributePayload,
+        position: PositionType | None,
+        in_game_date: str,
+        is_gk: bool = False,
+    ) -> bool:
+        """Say whether saving these attributes would repeat the player's latest.
+
+        Builds the snapshot the save would create (without saving) and compares it
+        with the player's latest stored one, ignoring the entry time. Reads the
+        in-memory cache after a refresh; never writes.
+
+        Args:
+            player_id (int): The existing player the attributes are for.
+            player_ui_data (PlayerAttributePayload): Raw attribute payload.
+            position (PositionType | None): The snapshot's position.
+            in_game_date (str): The in-game date of the snapshot.
+            is_gk (bool, optional): Whether it is a goalkeeper snapshot.
+
+        Returns:
+            bool: True when it is identical to the latest snapshot; False when it
+            differs, the player is unknown, or the payload cannot be built.
+        """
+        self.refresh_players()
+        player = self.find_player_by_id(player_id)
+        if player is None:
+            return False
+        try:
+            snapshot = self._player_service.build_attribute_snapshot(
+                player_ui_data=player_ui_data,
+                is_gk=is_gk,
+                in_game_date=in_game_date,
+                position=self._player_service.normalize_position(position),
+                player_name=player.name,
+            )
+        except ValueError:
+            return False
+        return self._player_service.is_repeat_snapshot(player, snapshot)
+
     # --- Player Mutation Workflow ---
 
     def add_or_update_player(
@@ -1031,6 +1072,61 @@ class DataManager:
 
     # --- Match Mutation Workflow ---
 
+    def find_matching_match(
+        self,
+        in_game_date: str | datetime | None,
+        home_team_name: str,
+        away_team_name: str,
+        home_score: int,
+        away_score: int,
+    ) -> Match | None:
+        """Find an already-saved match with the same date, teams and scoreline.
+
+        Used to warn about a re-scanned or double-entered match. Team names are
+        normalized against the career's known names first, as they are when a
+        match is saved, so a small spelling difference still matches. Reads the
+        in-memory cache after a refresh; never writes.
+
+        Args:
+            in_game_date (str | datetime | None): The match date as entered.
+            home_team_name (str): The home team as entered.
+            away_team_name (str): The away team as entered.
+            home_score (int): The home score.
+            away_score (int): The away score.
+
+        Returns:
+            Match | None: The first saved match that matches, or None.
+        """
+        if in_game_date is None:
+            return None
+        try:
+            when = (
+                in_game_date
+                if isinstance(in_game_date, datetime)
+                else parse_in_game_date_string(in_game_date)
+            )
+        except ValueError:
+            return None
+
+        self.refresh_matches()
+        career = self.get_current_career_metadata()
+        home, away = self._match_service.normalize_team_names(
+            match_names=[home_team_name, away_team_name],
+            full_matches_list=self.matches,
+            career_team_name=career.club_name if career else None,
+        )
+        for match in self.matches:
+            data = match.data
+            if (
+                data.in_game_date.date() == when.date()
+                and data.home_team_name.strip().casefold() == home.strip().casefold()
+                and data.away_team_name.strip().casefold() == away.strip().casefold()
+                and data.home_score == home_score
+                and data.away_score == away_score
+            ):
+                return match
+        return None
+
     def add_match(
         self,
         match_data: MatchOverviewPayload,
@@ -1060,12 +1156,21 @@ class DataManager:
             OSError: If the atomic file replacement fails due to filesystem permissions.
         """
         matches_path: Path = self._require_matches_path()
-        self._settle_loans_for_match(match_data, player_performances)
         raw_matches: list[JsonValue] = self._json_service.load_raw_list_or_raise(
             matches_path
         )
         match_id: int = self._generate_match_id_from_raw_rows(raw_matches)
         timestamp: datetime = datetime.now()
+
+        # Refuse an unknown player before anything is written: settling loans
+        # (below) rewrites players.json, which a failed save must not do.
+        self.players = self._load_players_strict_or_raise()
+        self._match_service.require_known_players(
+            player_performances=player_performances,
+            players=self.players,
+            match_id=match_id,
+        )
+        self._settle_loans_for_match(match_data, player_performances)
 
         logger.info(
             "Adding match %s vs %s with %s player performances.",

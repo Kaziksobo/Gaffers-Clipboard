@@ -252,6 +252,23 @@ class PlayerService:
             )
             raise ValueError(f"Invalid player attributes for '{player_name}'.") from e
 
+    @staticmethod
+    def is_repeat_snapshot(
+        existing_player: Player, snapshot: AttributeSnapshot
+    ) -> bool:
+        """Say whether a snapshot repeats the player's latest one exactly.
+
+        True when it has the same in-game date and the same position and attribute
+        values as the latest stored snapshot (the entry time is ignored): the same
+        screen saved twice. Pure, no I/O.
+        """
+        latest = existing_player.current_attributes
+        if latest is None or latest.in_game_date != snapshot.in_game_date:
+            return False
+        return latest.model_dump(exclude={"datetime"}) == snapshot.model_dump(
+            exclude={"datetime"}
+        )
+
     def update_existing_player(
         self,
         *,

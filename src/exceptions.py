@@ -112,9 +112,24 @@ class ContractEntryError(ValueError):
 
 
 class DataDiscrepancyError(Exception):
-    """Raised when player performance sums do not match the overview totals."""
+    """Raised when a match's player stats disagree with the match overview.
 
-    def __init__(self, message: str, discrepancies: dict[str, dict[str, int | float]]):
-        """Initialize the exception with a message and info about the discrepancies."""
+    Carries three kinds of finding. `discrepancies` are team totals that do not
+    match the sum of the players' stats (shown in the review grid). `anomalies`
+    are unusual but possible facts (an own goal, a possible duplicate match) that
+    the user may save anyway. `impossible` are facts that cannot be true (a player
+    with more goals than shots): the save is refused even when force-saving.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        discrepancies: dict[str, dict[str, int | float]],
+        anomalies: list[str] | None = None,
+        impossible: list[str] | None = None,
+    ):
+        """Initialize the exception with a message and its findings."""
         super().__init__(message)
         self.discrepancies = discrepancies
+        self.anomalies: list[str] = anomalies or []
+        self.impossible: list[str] = impossible or []

@@ -7,8 +7,10 @@ import logging
 import re
 import string
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
+from decimal import Decimal, InvalidOperation
 from typing import TypeGuard
 
 import pyautogui
@@ -134,6 +136,47 @@ def safe_int_conversion(value: str | int | float | None) -> int | None:
             return None
 
     return None
+
+
+_MONEY_PATTERN = re.compile(r"^(\d+(?:\.\d+)?)([km]?)$", re.IGNORECASE)
+_MONEY_MULTIPLIERS = {"": Decimal(1), "k": Decimal(1_000), "m": Decimal(1_000_000)}
+_MONEY_NOISE = str.maketrans("", "", "£$€,% " + chr(0xA0))
+
+
+def parse_money(text: str | None) -> int | None:
+    """Parse typed money such as `45,000`, `£45k`, `1.5m` or `2.5K` into an integer.
+
+    Currency symbols, thousands separators, a percent sign and spaces are ignored.
+    A trailing `k` or `m` (any case) multiplies by a thousand or a million, using
+    exact decimal arithmetic so `1.1m` is exactly 1,100,000. Blank text, negative
+    numbers, text with other characters and amounts that are not a whole number
+    (e.g. `1.2345k`) are unreadable.
+
+    Args:
+        text (str | None): The text as typed.
+
+    Returns:
+        int | None: The amount, or None when the text is blank or unreadable.
+    """
+    if text is None:
+        return None
+    match = _MONEY_PATTERN.match(text.translate(_MONEY_NOISE))
+    if match is None:
+        return None
+    number, suffix = match.groups()
+    try:
+        amount = Decimal(number) * _MONEY_MULTIPLIERS[suffix.lower()]
+    except InvalidOperation:
+        return None
+    return int(amount) if amount == amount.to_integral_value() else None
+
+
+def is_before_reference(candidate: datetime, reference: datetime | None) -> bool:
+    """Return whether `candidate` falls strictly before `reference` (None never does).
+
+    Used to spot a snapshot dated earlier than the player's previous one.
+    """
+    return reference is not None and candidate < reference
 
 
 HEIGHT_FEET_MIN = 1
@@ -477,6 +520,32 @@ def has_unprintable_characters(text: str) -> bool:
 
 POSSESSION_SUM_TOLERANCE = 2
 
+# The team's pass total includes passes by the goalkeeper, which are not recorded
+# per player, so the players' sum is normally a little below the team total.
+PASSES_MAX_UNRECORDED = 20
+
+
+def stat_total_is_acceptable(
+    stat: str, team_total: int | float, player_sum: int | float
+) -> bool:
+    """Say whether the players' sum of a stat agrees with the team total.
+
+    Stats must match exactly, except passes: the goalkeeper's passes are in the
+    team total but not recorded for any player, so the players' sum may fall short
+    of the team total by up to `PASSES_MAX_UNRECORDED` (and never exceed it).
+
+    Args:
+        stat (str): The stat key, such as `shots` or `passes`.
+        team_total (int | float): The team's total for the stat.
+        player_sum (int | float): The sum of the outfield players' values.
+
+    Returns:
+        bool: True when the totals agree, or for passes are within the tolerance.
+    """
+    if stat == "passes":
+        return 0 <= team_total - player_sum <= PASSES_MAX_UNRECORDED
+    return team_total == player_sum
+
 
 def is_possession_total_plausible(
     home: int | float,
@@ -609,3 +678,274 @@ def form_score_to_colour(
     if score >= 0:
         return blend_hex_colours(neutral, positive, score)
     return blend_hex_colours(neutral, negative, -score)
+
+
+# --------------- Stat consistency rules ---------------
+#
+# Pure rules about how a player's and a match's recorded stats can relate. The
+# entry forms, the match review screen and the match save all call the same
+# rules, so a value rejected on one screen cannot slip through on another.
+#
+# There are two strengths of rule:
+# - Impossible: it cannot be true in the game (a player scored more goals than
+#   the club, or more goals than shots). The save path refuses these even when
+#   the user chooses to force-save.
+# - Implausible: unusual but possible (an own goal, a missing second keeper).
+#   The user is told and may save anyway.
+
+type StatMapping = Mapping[str, object]
+
+# (smaller key, its label, larger key, its label): the first must not exceed the
+# second.
+type PairRule = tuple[str, str, str, str]
+
+OUTFIELD_PAIR_RULES: tuple[PairRule, ...] = (
+    ("goals", "Goals", "shots", "Shots"),
+    ("assists", "Assists", "passes", "Passes"),
+    ("distance_sprinted", "Distance Sprinted", "distance_covered", "Distance Covered"),
+)
+
+GOALKEEPER_PAIR_RULES: tuple[PairRule, ...] = (
+    ("saves", "Saves", "shots_on_target", "Shots On Target"),
+    ("shots_on_target", "Shots On Target", "shots_against", "Shots Against"),
+)
+
+# (rate key, its label, count key, its label): with a count of 0 the rate is 0.
+type RateRule = tuple[str, str, str, str]
+
+RATE_COUNT_RULES: tuple[RateRule, ...] = (
+    ("tackle_success_rate", "Tackle Success", "tackles", "Tackles"),
+    ("shot_accuracy", "Shot Accuracy", "shots", "Shots"),
+    ("pass_accuracy", "Pass Accuracy", "passes", "Passes"),
+    ("dribble_success_rate", "Dribble Success", "dribbles", "Dribbles"),
+)
+
+
+@dataclass(frozen=True)
+class RuleIssue:
+    """A problem found by a rule, with the stats a user would edit to fix it.
+
+    Attributes:
+        message (str): Sentence describing the problem.
+        stats (tuple[str, ...]): Review-screen stat keys involved (for example
+            `("goals", "shots")`), so the review grid can show those rows.
+    """
+
+    message: str
+    stats: tuple[str, ...] = ()
+
+
+def _number(stats: StatMapping, key: str) -> int | float | None:
+    """Return a stat as a number, or None when it is missing or not numeric."""
+    value = stats.get(key)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value
+
+
+def _shown(value: int | float) -> str:
+    """Format a stat for a message: whole numbers without a decimal point."""
+    return str(int(value)) if float(value).is_integer() else f"{value:g}"
+
+
+def _pair_violations(stats: StatMapping, rules: Sequence[PairRule]) -> list[str]:
+    """List the pairs where the first stat is above the second."""
+    violations: list[str] = []
+    for key_a, label_a, key_b, label_b in rules:
+        value_a = _number(stats, key_a)
+        value_b = _number(stats, key_b)
+        if value_a is not None and value_b is not None and value_a > value_b:
+            violations.append(
+                f"{label_a} ({_shown(value_a)}) should not be greater than "
+                f"{label_b} ({_shown(value_b)})"
+            )
+    return violations
+
+
+def outfield_pair_violations(stats: StatMapping) -> list[str]:
+    """Return the outfield stat pairs that cannot be true.
+
+    Goals cannot exceed shots, assists cannot exceed passes and sprinted distance
+    cannot exceed distance covered. Missing values are skipped.
+
+    Args:
+        stats (StatMapping): One outfield player's stats, keyed by stat name.
+
+    Returns:
+        list[str]: One sentence per violated pair; empty when all are fine.
+    """
+    return _pair_violations(stats, OUTFIELD_PAIR_RULES)
+
+
+def goalkeeper_pair_violations(stats: StatMapping) -> list[str]:
+    """Return the goalkeeper stat pairs that cannot be true.
+
+    Saves cannot exceed shots on target, and shots on target cannot exceed shots
+    against. Missing values are skipped.
+
+    Args:
+        stats (StatMapping): One goalkeeper's stats, keyed by stat name.
+
+    Returns:
+        list[str]: One sentence per violated pair; empty when all are fine.
+    """
+    return _pair_violations(stats, GOALKEEPER_PAIR_RULES)
+
+
+def rate_count_violations(stats: StatMapping) -> list[str]:
+    """Return the rates that are above 0 although their count is 0.
+
+    A player with no tackles has a tackle success of 0, and likewise for shot
+    accuracy, pass accuracy and dribble success. A non-zero rate next to a zero
+    count usually means the count was misread, so the message points at it.
+
+    Args:
+        stats (StatMapping): One outfield player's stats, keyed by stat name.
+
+    Returns:
+        list[str]: One sentence per offending rate; empty when all are fine.
+    """
+    violations: list[str] = []
+    for rate_key, rate_label, count_key, count_label in RATE_COUNT_RULES:
+        rate = _number(stats, rate_key)
+        count = _number(stats, count_key)
+        if rate is not None and count is not None and count == 0 and rate > 0:
+            violations.append(
+                f"{rate_label} is {_shown(rate)}% but {count_label} is 0. With no "
+                f"{count_label.lower()} the rate must be 0, so check the "
+                f"{count_label.lower()} count"
+            )
+    return violations
+
+
+def zero_rates_for_empty_counts(stats: StatMapping) -> dict[str, int]:
+    """Return the updates that set a rate to 0 wherever its count is 0.
+
+    Used after a count is corrected to 0 on a screen that cannot edit the rate, so
+    the stored rate stays consistent with the count.
+
+    Args:
+        stats (StatMapping): One outfield player's stats, keyed by stat name.
+
+    Returns:
+        dict[str, int]: Rate keys that are above 0 mapped to 0; empty if none.
+    """
+    updates: dict[str, int] = {}
+    for rate_key, _rate_label, count_key, _count_label in RATE_COUNT_RULES:
+        rate = _number(stats, rate_key)
+        count = _number(stats, count_key)
+        if rate is not None and count is not None and count == 0 and rate > 0:
+            updates[rate_key] = 0
+    return updates
+
+
+def _name(performance: StatMapping) -> str:
+    """Return a performance's player name for messages."""
+    name = performance.get("player_name")
+    return name if isinstance(name, str) and name else "A player"
+
+
+def _total(performances: Sequence[StatMapping], key: str) -> int:
+    """Sum a stat across performances, treating missing values as 0."""
+    return sum(int(_number(p, key) or 0) for p in performances)
+
+
+def match_impossible_issues(
+    club_score: int, outfield: Sequence[StatMapping]
+) -> list[RuleIssue]:
+    """Return the match-level facts that cannot be true.
+
+    - The players' goals add up to more than the club scored.
+    - A player has more goals than shots.
+
+    These need only the club's own score and the outfield players, and each names
+    the review-screen stats a user would edit to fix it.
+
+    Args:
+        club_score (int): Goals the user's club scored in the match.
+        outfield (Sequence[StatMapping]): The outfield players' performances.
+
+    Returns:
+        list[RuleIssue]: The impossible facts; empty when there are none.
+    """
+    issues: list[RuleIssue] = []
+    goals = _total(outfield, "goals")
+    if goals > club_score:
+        issues.append(
+            RuleIssue(
+                f"The players' goals ({goals}) are more than the club scored "
+                f"({club_score}).",
+                ("goals",),
+            )
+        )
+    for performance in outfield:
+        player_goals = _number(performance, "goals")
+        player_shots = _number(performance, "shots")
+        if (
+            player_goals is not None
+            and player_shots is not None
+            and player_goals > player_shots
+        ):
+            issues.append(
+                RuleIssue(
+                    f"{_name(performance)}: goals ({_shown(player_goals)}) are more "
+                    f"than shots ({_shown(player_shots)}).",
+                    ("goals", "shots"),
+                )
+            )
+    return issues
+
+
+def match_anomalies(
+    club_score: int,
+    opponent_score: int,
+    outfield: Sequence[StatMapping],
+    goalkeepers: Sequence[StatMapping],
+) -> list[str]:
+    """Return the match-level facts that are unusual but possible.
+
+    - The players' goals add up to fewer than the club scored (an own goal, or a
+      scorer left out).
+    - The players' assists add up to more than the club scored.
+    - The goalkeepers' goals conceded, penalties included, differ from the
+      opponent's score (an own goal, or a goalkeeper not recorded). Shoot-out
+      goals are not part of the score and are not counted.
+
+    Args:
+        club_score (int): Goals the user's club scored.
+        opponent_score (int): Goals the opponent scored.
+        outfield (Sequence[StatMapping]): The outfield players' performances.
+        goalkeepers (Sequence[StatMapping]): The goalkeepers' performances.
+
+    Returns:
+        list[str]: One sentence per unusual fact; empty when there are none.
+    """
+    anomalies: list[str] = []
+    goals = _total(outfield, "goals")
+    if outfield and goals < club_score:
+        anomalies.append(
+            f"The players' goals ({goals}) are fewer than the club scored "
+            f"({club_score}): an own goal, or a scorer is missing."
+        )
+    assists = _total(outfield, "assists")
+    if assists > club_score:
+        anomalies.append(
+            f"The players' assists ({assists}) are more than the club scored "
+            f"({club_score})."
+        )
+    if goalkeepers:
+        conceded = _total(goalkeepers, "goals_conceded") + _total(
+            goalkeepers, "penalty_goals_conceded"
+        )
+        if conceded > opponent_score:
+            anomalies.append(
+                f"The goalkeeper conceded {conceded} (penalties included) but the "
+                f"opponent scored {opponent_score}."
+            )
+        elif conceded < opponent_score:
+            anomalies.append(
+                f"The goalkeeper conceded {conceded} (penalties included) but the "
+                f"opponent scored {opponent_score}: an own goal, or a goalkeeper "
+                "is missing."
+            )
+    return anomalies

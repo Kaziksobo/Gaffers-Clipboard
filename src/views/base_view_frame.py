@@ -37,10 +37,13 @@ from src.contracts.ui import (
     FinancialHistoryDateControllerProtocol,
     InjuryDateFloorControllerProtocol,
     LatestMatchDateControllerProtocol,
+    MatchSaveControllerProtocol,
+    RepeatedSnapshotControllerProtocol,
     SuspensionDateFloorControllerProtocol,
     WarningValue,
     WidthEventProtocol,
 )
+from src.exceptions import DataDiscrepancyError
 from src.schemas import (
     ATTRIBUTE_RATING_MAX,
     ATTRIBUTE_RATING_MIN,
@@ -56,6 +59,7 @@ from src.schemas import (
 from src.utils import (
     MATCH_CROSS_SEASON_MAX_DAYS_AFTER,
     MATCH_SAME_SEASON_MAX_DAYS_AFTER,
+    is_before_reference,
     max_days_after_latest_match,
     normalize_height,
     parse_in_game_date_string,
@@ -426,42 +430,145 @@ class BaseViewFrame(ctk.CTkFrame):
         return suggestion if choice == use_label else None
 
     def show_discrepancy_alert(
-        self, discrepancies: dict[str, dict[str, int | float]]
-    ) -> bool:
-        """Ask whether to force-save when overview and player totals mismatch.
+        self, error: DataDiscrepancyError
+    ) -> Literal["force", "review", "back"]:
+        """Tell the user what is wrong with a match and ask what to do.
+
+        Three kinds of finding can be listed. Impossible facts cannot be saved at
+        all, so the only choice is to review the data. Team totals that do not
+        match the players' sums can be force-saved or reviewed. Unusual facts on
+        their own (an own goal, a possible duplicate match) can be saved anyway or
+        the user can go back.
 
         Args:
-            discrepancies (dict[str, dict[str, int | float]]): Per-stat discrepancy
-                details collected by match stat cohesion checks.
+            error (DataDiscrepancyError): The findings raised by the match save.
 
         Returns:
-            bool: True when the user confirms force-save; otherwise False.
+            Literal["force", "review", "back"]: `force` to save the match anyway,
+            `review` to open the review screen, `back` to stay and fix it.
         """
-        lines: list[str] = []
-        for stat, details in discrepancies.items():
-            expected = details.get("expected", 0)
-            actual = details.get("actual", 0)
-            strict = bool(details.get("strict", True))
-            severity = "strict" if strict else "warning"
-            label = stat.replace("_", " ").title()
-            lines.append(
-                f"- {label}: team total = {expected}, "
-                f"player sum = {actual} ({severity})"
+        sections: list[str] = []
+        if error.impossible:
+            sections.append(
+                "These cannot be right and must be corrected before saving:\n"
+                + "\n".join(f"- {line}" for line in error.impossible)
+            )
+        if error.discrepancies:
+            lines: list[str] = []
+            for stat, details in error.discrepancies.items():
+                expected = details.get("expected", 0)
+                actual = details.get("actual", 0)
+                strict = bool(details.get("strict", True))
+                severity = "strict" if strict else "warning"
+                label = stat.replace("_", " ").title()
+                lines.append(
+                    f"- {label}: team total = {expected}, "
+                    f"player sum = {actual} ({severity})"
+                )
+            sections.append(
+                "Team totals do not match the sum of scanned outfield player "
+                "statistics:\n" + "\n".join(lines)
+            )
+        if error.anomalies:
+            sections.append(
+                "Please check:\n" + "\n".join(f"- {line}" for line in error.anomalies)
             )
 
-        discrepancy_block = "\n".join(lines) if lines else "- No details available."
+        body = "\n\n".join(sections) or "- No details available."
+        if error.impossible:
+            self.show_warning(
+                title="Match Can't Be Saved Yet",
+                message=f"{body}\n\nOpen the review screen to correct the entries.",
+                options=["Review Match Data"],
+            )
+            return "review"
+        if error.discrepancies:
+            result = self.show_warning(
+                title="Stat Discrepancies Found",
+                message=(
+                    f"{body}\n\nSelect 'Force Save Match' to continue anyway, or "
+                    "'Review Match Data' to correct the entries."
+                ),
+                options=["Force Save Match", "Review Match Data"],
+            )
+            return "force" if result == "Force Save Match" else "review"
         result = self.show_warning(
-            title="Stat Discrepancies Found",
-            message=(
-                "Team totals do not match the sum of scanned outfield player "
-                "statistics.\n\n"
-                f"{discrepancy_block}\n\n"
-                "Select 'Force Save Match' to continue anyway, or 'Review Match "
-                "Data' to correct the entries."
-            ),
-            options=["Force Save Match", "Review Match Data"],
+            title="Check This Match",
+            message=f"{body}\n\nSave the match anyway?",
+            options=["Save Anyway", "Go Back"],
         )
-        return result == "Force Save Match"
+        return "force" if result == "Save Anyway" else "back"
+
+    def handle_match_discrepancy(self, error: DataDiscrepancyError) -> None:
+        """Resolve a match save that was stopped by a `DataDiscrepancyError`.
+
+        Shows the findings and then force-saves, opens the review screen or stays,
+        as the user chooses. A force-save that is refused again (an impossible fact
+        found at the final check) is shown the same way instead of failing.
+
+        Args:
+            error (DataDiscrepancyError): The findings raised by the match save.
+        """
+        logger.warning(
+            "Match discrepancy: discrepancies=%s anomalies=%s impossible=%s",
+            error.discrepancies,
+            error.anomalies,
+            error.impossible,
+        )
+        choice = self.show_discrepancy_alert(error)
+        if choice == "back":
+            return
+        if choice == "review" or not isinstance(
+            self.controller, MatchSaveControllerProtocol
+        ):
+            self.controller.show_frame(
+                self.controller.get_frame_class("MatchReviewFrame")
+            )
+            return
+        try:
+            self.controller.save_buffered_match(force_save=True)
+            self.controller.show_frame(
+                self.controller.get_frame_class("MatchAddedFrame")
+            )
+        except DataDiscrepancyError as again:
+            self.handle_match_discrepancy(again)
+        except Exception as forced_save_error:
+            logger.error(
+                "Error while force-saving the match: %s",
+                forced_save_error,
+                exc_info=True,
+            )
+            self.show_error(
+                "Error Saving Match",
+                (
+                    "An error occurred while force-saving the match data: "
+                    f"\n{forced_save_error!s}\n\nPlease try again."
+                ),
+            )
+
+    def show_rule_violations(
+        self, violations: list[str], title: str = "Invalid stat pairs"
+    ) -> bool:
+        """Warn about stats that cannot be true together, if there are any.
+
+        Args:
+            violations (list[str]): Sentences from the `src.utils` stat-rule checks.
+            title (str): Dialog title.
+
+        Returns:
+            bool: True when there are no violations; False after warning about them.
+        """
+        if not violations:
+            return True
+        self.show_warning(
+            title=title,
+            message=(
+                "The following stats are inconsistent: \n\n"
+                + "\n".join(f"- {violation}" for violation in violations)
+                + "\n\nPlease correct these before proceeding."
+            ),
+        )
+        return False
 
     # --- UI Generators ---
     def create_data_row(
@@ -1019,7 +1126,10 @@ class BaseViewFrame(ctk.CTkFrame):
         2. If `reference_kind` is given, soft-warns (with an overridable
            confirmation dialog) when the date is implausibly far after the
            relevant reference date for that kind of record — e.g. a player's
-           previous attribute snapshot, or the latest match.
+           previous attribute snapshot, or the latest match. For attribute and
+           financial entries it also soft-warns when the date is *before* the
+           player's previous snapshot (a back-dated entry would not become their
+           current one).
         3. If `check_injury_floor` is set, soft-warns when the date is before
            the player's last injury (or, absent any, before they existed in
            the save) — injuries (unlike attribute/financial snapshots) have no
@@ -1066,6 +1176,11 @@ class BaseViewFrame(ctk.CTkFrame):
             return False
 
         if reference_kind is not None and not self._check_date_plausibility(
+            date_str, parsed, reference_kind, player_name, player_id
+        ):
+            return False
+
+        if reference_kind is not None and not self._check_not_before_last_snapshot(
             date_str, parsed, reference_kind, player_name, player_id
         ):
             return False
@@ -1158,19 +1273,9 @@ class BaseViewFrame(ctk.CTkFrame):
             tuple[datetime | None, str]: The reference date (None if
             unavailable) and a human-readable label describing it.
         """
-        reference: datetime | None = None
-        label = "the most recent match"
-
-        if reference_kind == "attribute" and player_id is not None:
-            if isinstance(self.controller, AttributeHistoryDateControllerProtocol):
-                reference = self.controller.get_last_attribute_update_date(player_id)
-            label = f"{player_name or 'the player'}'s last attribute update"
-        elif reference_kind == "financial" and player_id is not None:
-            if isinstance(self.controller, FinancialHistoryDateControllerProtocol):
-                reference = self.controller.get_last_financial_reference_date(player_id)
-            label = (
-                f"{player_name or 'the player'}'s last financial or attribute update"
-            )
+        reference, label = self._player_snapshot_reference(
+            reference_kind, player_name, player_id
+        )
 
         if reference is None:
             if isinstance(self.controller, LatestMatchDateControllerProtocol):
@@ -1178,6 +1283,112 @@ class BaseViewFrame(ctk.CTkFrame):
             label = "the most recent match"
 
         return reference, label
+
+    def _player_snapshot_reference(
+        self,
+        reference_kind: DateReferenceKind,
+        player_name: str | None,
+        player_id: int | None,
+    ) -> tuple[datetime | None, str]:
+        """Find the date of the player's previous snapshot of this kind.
+
+        Args:
+            reference_kind (DateReferenceKind): The kind of record being dated.
+            player_name (str | None): Display name of the player, for the label.
+            player_id (int | None): Id of the player this date concerns, if any.
+
+        Returns:
+            tuple[datetime | None, str]: The previous snapshot's in-game date and a
+            label for it, or (None, "") when the kind is not a player snapshot, the
+            player is new, or the controller cannot supply it.
+        """
+        if player_id is None:
+            return None, ""
+        name = player_name or "the player"
+        if reference_kind == "attribute" and isinstance(
+            self.controller, AttributeHistoryDateControllerProtocol
+        ):
+            return (
+                self.controller.get_last_attribute_update_date(player_id),
+                f"{name}'s last attribute update",
+            )
+        if reference_kind == "financial" and isinstance(
+            self.controller, FinancialHistoryDateControllerProtocol
+        ):
+            return (
+                self.controller.get_last_financial_reference_date(player_id),
+                f"{name}'s last financial or attribute update",
+            )
+        return None, ""
+
+    def confirm_new_attribute_snapshot(self) -> bool:
+        """Soft-warn when the buffered attributes repeat the player's latest update.
+
+        Saving the same screen twice leaves two identical snapshots on one in-game
+        date. Call after the attributes are buffered and before saving.
+
+        Returns:
+            bool: True when the update is new (or the controller can't tell) or the
+            user confirmed saving it anyway, False if they chose to go back.
+        """
+        if not isinstance(self.controller, RepeatedSnapshotControllerProtocol):
+            return True
+        repeated = self.controller.describe_repeated_attribute_snapshot()
+        if repeated is None:
+            return True
+        return self.soft_validate(
+            warning_key="attribute_snapshot_repeat",
+            value=repeated,
+            title="Same As Last Update",
+            message=(
+                f"These attributes are identical to the last update saved for "
+                f"{repeated}. Saving again adds a duplicate entry."
+                "\n\nSave it anyway?"
+            ),
+        )
+
+    def _check_not_before_last_snapshot(
+        self,
+        date_str: str,
+        parsed: datetime,
+        reference_kind: DateReferenceKind,
+        player_name: str | None,
+        player_id: int | None,
+    ) -> bool:
+        """Soft-warn when a snapshot is dated before the player's previous one.
+
+        A back-dated entry does not become the player's current one (the latest
+        by in-game date is), and a blank financial field would take its value
+        from an older entry; usually the year was mistyped.
+
+        Args:
+            date_str (str): The original user-provided date string, for messaging.
+            parsed (datetime): The parsed date being validated.
+            reference_kind (DateReferenceKind): The kind of record being dated.
+            player_name (str | None): Display name of the player, for messages.
+            player_id (int | None): Id of the player this date concerns, if any.
+
+        Returns:
+            bool: True if not earlier than the previous snapshot (or there is none)
+            or the user confirmed the warning, False if they chose to fix it.
+        """
+        reference, label = self._player_snapshot_reference(
+            reference_kind, player_name, player_id
+        )
+        if not is_before_reference(parsed, reference) or reference is None:
+            return True
+
+        return self.soft_validate(
+            warning_key="in_game_date_before_last_snapshot",
+            value=(reference_kind, player_id, date_str),
+            title="Date Before Last Update",
+            message=(
+                f"The date you entered ({date_str}) is before {label} "
+                f"({reference.strftime('%d/%m/%y')}).\n\n"
+                "An entry dated earlier than the last one won't count as the "
+                "player's current details. Did you mean a later date?"
+            ),
+        )
 
     def _check_date_plausibility(
         self,

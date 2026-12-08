@@ -486,6 +486,8 @@ class AddGKFrame(
             self.controller.buffer_player_attributes(
                 ui_data, is_goalkeeper=True, is_first_page=True
             )
+            if not self.confirm_new_attribute_snapshot():
+                return False
             saved = self.controller.save_player()
             saved_name = saved["label"]
 

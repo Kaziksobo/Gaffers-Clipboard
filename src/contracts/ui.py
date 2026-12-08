@@ -133,6 +133,22 @@ class AttributeHistoryDateControllerProtocol(Protocol):
 
 
 @runtime_checkable
+class MatchSaveControllerProtocol(Protocol):
+    """Optional controller capability for saving the staged match."""
+
+    def save_buffered_match(self, force_save: bool = False) -> None:
+        """Persist the staged match; `force_save` skips only the overridable checks."""
+
+
+@runtime_checkable
+class RepeatedSnapshotControllerProtocol(Protocol):
+    """Optional controller capability for spotting a repeated attribute update."""
+
+    def describe_repeated_attribute_snapshot(self) -> str | None:
+        """Return text if the buffered attributes repeat the player's latest update."""
+
+
+@runtime_checkable
 class FinancialHistoryDateControllerProtocol(Protocol):
     """Optional controller capability for financial-snapshot chronology checks."""
 
@@ -252,6 +268,11 @@ class FinancialSaveControllerProtocol(Protocol):
         self, player_id: int, financial_data: FinancialEntryPayload, in_game_date: str
     ) -> FinancialCarryForward:
         """Return the blank fields that will use the player's last entry."""
+
+    def get_financial_entry_warnings(
+        self, player_id: int, financial_data: FinancialEntryPayload, in_game_date: str
+    ) -> list[str]:
+        """Return concerns about typed values compared with the last entry."""
 
 
 @runtime_checkable

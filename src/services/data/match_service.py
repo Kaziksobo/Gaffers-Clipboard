@@ -79,6 +79,37 @@ class MatchService:
             player_performances=normalized_performances,
         )
 
+    @staticmethod
+    def require_known_players(
+        *,
+        player_performances: PlayerPerformanceBuffer,
+        players: list[Player],
+        match_id: int,
+    ) -> None:
+        """Raise if any performance names a player id that is not in the database.
+
+        Pure and cheap, so it can run before anything is written: a match that
+        cannot be saved should not first change other data on disk.
+
+        Args:
+            player_performances (PlayerPerformanceBuffer): The raw performances.
+            players (list[Player]): The known players.
+            match_id (int): The id the match would be saved under, for the message.
+
+        Raises:
+            ValueError: If a performance names an unknown player id.
+        """
+        known_ids = {player.id for player in players}
+        for performance in player_performances:
+            if performance["player_id"] not in known_ids:
+                message = (
+                    f"Cannot save match {match_id}: stats for "
+                    f"'{performance.get('player_name', 'Unknown')}' name player id "
+                    f"{performance['player_id']}, who is not in the database."
+                )
+                logger.error(message)
+                raise ValueError(message)
+
     def normalize_player_performances(
         self,
         *,
@@ -110,22 +141,17 @@ class MatchService:
             KeyError: If expected fields are missing from the performance data.
             ValueError: If a performance names a player id that does not exist.
         """
-        known_ids = {player.id for player in players}
+        self.require_known_players(
+            player_performances=player_performances,
+            players=players,
+            match_id=match_id,
+        )
         normalized_performances: list[
             GoalkeeperPerformance | OutfieldPlayerPerformance
         ] = []
 
         for performance in player_performances:
             player_id = performance["player_id"]
-
-            if player_id not in known_ids:
-                message = (
-                    f"Cannot save match {match_id}: stats for "
-                    f"'{performance.get('player_name', 'Unknown')}' name player id "
-                    f"{player_id}, who is not in the database."
-                )
-                logger.error(message)
-                raise ValueError(message)
 
             if performance["performance_type"] == "GK":
                 normalized_performances.append(

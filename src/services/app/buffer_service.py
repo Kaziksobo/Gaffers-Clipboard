@@ -41,6 +41,7 @@ from src.exceptions import (
     IncompleteDataError,
     PlayerNotFoundInBufferError,
 )
+from src.utils import zero_rates_for_empty_counts
 
 logger = logging.getLogger(__name__)
 
@@ -414,6 +415,9 @@ class BufferService:
                 perf_map = cast(MutableMapping[str, RawValue], performance)
                 for key, value in updates.items():
                     perf_map[key] = value
+                # A count corrected to 0 leaves its rate at 0 (the review screen
+                # cannot edit the rates), so the pair stays consistent.
+                perf_map.update(zero_rates_for_empty_counts(performance))
                 logger.debug(
                     "Applied manual corrections to player %s: %s", player_id, updates
                 )

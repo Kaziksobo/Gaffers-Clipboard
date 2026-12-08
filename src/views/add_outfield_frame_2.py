@@ -169,7 +169,9 @@ class AddOutfieldFrame2(
                 ui_data, is_goalkeeper=False, is_first_page=False
             )
 
-            # Step 2: Tell the Controller to cross the Pydantic boundary
+            # Step 2: Stop a screen being saved twice, then cross the Pydantic boundary
+            if not self.confirm_new_attribute_snapshot():
+                return
             saved = self.controller.save_player()
 
             # Step 3: Only navigate if the save was successful!

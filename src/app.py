@@ -58,7 +58,13 @@ from src.contracts.ui import (
     StatsPopulatable,
 )
 from src.data_manager import DataManager
-from src.exceptions import DataDiscrepancyError, FrameNotFoundError, UIPopulationError
+from src.exceptions import (
+    DataDiscrepancyError,
+    DataPersistenceError,
+    FrameNotFoundError,
+    IncompleteDataError,
+    UIPopulationError,
+)
 from src.schemas import CareerMetadata, DifficultyLevel
 
 # Service imports
@@ -864,6 +870,32 @@ class App(ctk.CTk):
         self._queued_financial_player = None
         return player_id
 
+    def describe_repeated_attribute_snapshot(self) -> str | None:
+        """Say whether the buffered attributes repeat the player's latest update.
+
+        Used just before saving: the same screen saved twice leaves two identical
+        snapshots on one in-game date. Only applies to an existing player (a new
+        player has nothing to repeat).
+
+        Returns:
+            str | None: Text such as `Jon Smith on 01/07/31` when the buffered
+            attributes and date are identical to the player's latest update;
+            None when they differ, the player is new or nothing is buffered.
+        """
+        try:
+            buffered: BufferedPlayer = self._buffer_service.get_buffered_player()
+        except (IncompleteDataError, DataPersistenceError):
+            return None
+        if buffered.player_id is None:
+            return None
+        return self._player_service.describe_repeated_snapshot(
+            buffered.player_id,
+            buffered.attributes,
+            buffered.position,
+            buffered.in_game_date,
+            buffered.is_goalkeeper,
+        )
+
     def save_player(self) -> PlayerChoice:
         """Commit fully buffered player data to persistent storage.
 
@@ -944,6 +976,27 @@ class App(ctk.CTk):
                 and the date of the entry carried from.
         """
         return self._financials_service.get_financial_carry_forward(
+            player_id, financial_data, in_game_date
+        )
+
+    def get_financial_entry_warnings(
+        self, player_id: int, financial_data: FinancialEntryPayload, in_game_date: str
+    ) -> list[str]:
+        """List typed financial values that look wrong next to the last entry.
+
+        Delegates to `FinancialsService.get_financial_entry_warnings`: a wage or
+        market value many times above or below the player's last entry, or a
+        release clause below the market value. Blank fields are not compared.
+
+        Args:
+            player_id (int): The id of the selected player.
+            financial_data (FinancialEntryPayload): The entry as typed.
+            in_game_date (str): The in-game date as typed.
+
+        Returns:
+            list[str]: One sentence per concern; empty when nothing looks wrong.
+        """
+        return self._financials_service.get_financial_entry_warnings(
             player_id, financial_data, in_game_date
         )
 

@@ -13,10 +13,12 @@ from src.utils import (
     find_similar_names,
     form_score_to_colour,
     has_unprintable_characters,
+    is_before_reference,
     is_possession_total_plausible,
     max_days_after_latest_match,
     normalize_height,
     normalize_team_name,
+    parse_money,
     safe_float_conversion,
     safe_int_conversion,
     safe_normalize_name,
@@ -493,3 +495,54 @@ def test_normalize_height_accepts_feet_and_inches(text: str, expected: str) -> N
 def test_normalize_height_rejects_unrecognised_or_out_of_range(text: str) -> None:
     """Anything that is not feet and inches in range is rejected."""
     assert normalize_height(text) is None
+
+
+# ---------------------------------------------------------------------------
+# parse_money
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("45,000", 45_000),
+        ("£45k", 45_000),
+        ("$45K", 45_000),
+        ("€2m", 2_000_000),
+        ("1.5m", 1_500_000),
+        ("2.5K", 2_500),
+        ("1.1M", 1_100_000),
+        ("1m", 1_000_000),
+        ("10", 10),
+        ("10%", 10),
+        (" 125,000,000 ", 125_000_000),
+        ("0", 0),
+        ("0.5m", 500_000),
+    ],
+)
+def test_parse_money_reads_typed_amounts(text: str, expected: int) -> None:
+    """Symbols, commas, spaces and a k or m suffix of either case are understood."""
+    assert parse_money(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["", "   ", "abc", "k", "m", "1.2.3m", "-5", "12x", "1.2345k", "5km", None],
+)
+def test_parse_money_rejects_blank_and_unreadable_text(text: str | None) -> None:
+    """Blank text and anything that is not an exact whole amount is None."""
+    assert parse_money(text) is None
+
+
+# ---------------------------------------------------------------------------
+# is_before_reference
+# ---------------------------------------------------------------------------
+
+
+def test_is_before_reference_is_strict_and_ignores_missing_reference() -> None:
+    """Only a strictly earlier date counts; no reference never does."""
+    reference = dt.datetime(2030, 7, 1)
+    assert is_before_reference(dt.datetime(2030, 6, 30), reference)
+    assert not is_before_reference(reference, reference)
+    assert not is_before_reference(dt.datetime(2030, 7, 2), reference)
+    assert not is_before_reference(dt.datetime(2020, 1, 1), None)

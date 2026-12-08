@@ -127,6 +127,39 @@ class PlayerService:
                 f"Failed to save player data to the database: {e}"
             ) from e
 
+    def describe_repeated_snapshot(
+        self,
+        player_id: int,
+        attributes: PlayerAttributePayload,
+        position: PositionType | None,
+        in_game_date: str,
+        is_gk: bool = False,
+    ) -> str | None:
+        """Describe the update if saving it would repeat the player's latest one.
+
+        Args:
+            player_id (int): Id of the existing player the attributes are for.
+            attributes (PlayerAttributePayload): The buffered attribute payload.
+            position (PositionType | None): The snapshot's position.
+            in_game_date (str): The in-game date of the snapshot.
+            is_gk (bool, optional): Whether it is a goalkeeper snapshot.
+
+        Returns:
+            str | None: Text such as `Jon Smith on 01/07/31` when the attributes and
+            date are identical to the player's latest update; None otherwise.
+        """
+        if not self._data_manager.is_repeat_attribute_snapshot(
+            player_id, attributes, position, in_game_date, is_gk
+        ):
+            return None
+        player = self._data_manager.find_player_by_id(player_id)
+        name = player.name.title() if player is not None else "This player"
+        try:
+            date_text = f"{parse_in_game_date_string(in_game_date):%d/%m/%y}"
+        except ValueError:
+            date_text = in_game_date
+        return f"{name} on {date_text}"
+
     def add_injury_record(
         self,
         player_id: int,

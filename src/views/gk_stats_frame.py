@@ -18,7 +18,7 @@ from src.contracts.ui import (
     SemanticColorsProtocol,
 )
 from src.exceptions import DataDiscrepancyError, DuplicateRecordError
-from src.utils import safe_int_conversion
+from src.utils import goalkeeper_pair_violations, safe_int_conversion
 from src.views.base_view_frame import BaseViewFrame
 from src.views.mixins import (
     EntryFocusMixin,
@@ -408,12 +408,7 @@ class GKStatsFrame(
 
         saves: int | None = int(ui_data.get("saves") or 0)
         shots_on_target: int | None = int(ui_data.get("shots_on_target") or 0)
-        if not self.validate_pair_hard(
-            ui_data,
-            [
-                ("saves", "Saves", "shots_on_target", "Shots On Target"),
-            ],
-        ):
+        if not self.show_rule_violations(goalkeeper_pair_violations(ui_data)):
             return False
 
         goals_conceded: int | None = int(ui_data.get("goals_conceded") or 0)
@@ -587,30 +582,7 @@ class GKStatsFrame(
                 self.controller.get_frame_class("MatchAddedFrame")
             )
         except DataDiscrepancyError as e:
-            logger.warning("Match discrepancy detected: %s", e.discrepancies)
-            if self.show_discrepancy_alert(e.discrepancies):
-                try:
-                    self.controller.save_buffered_match(force_save=True)
-                    self.controller.show_frame(
-                        self.controller.get_frame_class("MatchAddedFrame")
-                    )
-                except Exception as forced_save_error:
-                    logger.error(
-                        "Error while force-saving match from GKStatsFrame: %s",
-                        forced_save_error,
-                        exc_info=True,
-                    )
-                    self.show_error(
-                        "Error Saving Match",
-                        (
-                            "An error occurred while force-saving the match data: "
-                            f"{forced_save_error!s}. Please try again."
-                        ),
-                    )
-            else:
-                self.controller.show_frame(
-                    self.controller.get_frame_class("MatchReviewFrame")
-                )
+            self.handle_match_discrepancy(e)
         except Exception as e:
             # Crucial catch for DataPersistenceError to prevent data loss via hard-crash
             logger.error(

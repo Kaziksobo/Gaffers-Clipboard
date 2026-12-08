@@ -17,6 +17,7 @@ from src.services.app.financials_service import (
     FinancialsService,
     contract_expiry_from_entry,
     describe_contract,
+    financial_entry_warnings,
     parse_contract_entry,
 )
 from src.utils import contract_remaining_months, format_contract_remaining
@@ -678,3 +679,104 @@ def test_a_loaned_in_players_contract_is_not_carried(
     carry = player_service.get_financial_carry_forward(7, {}, "30/03/27")
 
     assert all(item["key"] != "contract_left" for item in carry["carried"])
+
+
+# ---------------------------------------------------------------------------
+# Typed values compared with the last entry
+# ---------------------------------------------------------------------------
+
+
+def _previous() -> FinancialSnapshot:
+    return _snapshot(
+        datetime(2029, 7, 1),
+        wage=20_000,
+        market_value=4_000_000,
+        release_clause=0,
+    )
+
+
+def test_entry_warnings_are_empty_without_a_previous_entry_or_typed_values() -> None:
+    """With nothing to compare against, and nothing typed, there is nothing to say."""
+    assert financial_entry_warnings(None, {"wage": 900_000, "market_value": 10}) == []
+    assert financial_entry_warnings(_previous(), {}) == []
+
+
+@pytest.mark.parametrize(
+    ("wage", "warns"),
+    [
+        (100_000, False),  # exactly 5x is allowed
+        (100_001, True),  # just over 5x
+        (4_000, False),  # exactly a fifth is allowed
+        (3_999, True),  # just under a fifth
+        (20_000, False),
+    ],
+)
+def test_entry_warnings_flag_wage_beyond_five_times_either_way(
+    wage: int, warns: bool
+) -> None:
+    """A wage more than 5x above or below the last entry is flagged."""
+    result = financial_entry_warnings(_previous(), {"wage": wage})
+    assert bool(result) is warns
+    if warns:
+        assert result[0].startswith("Wage ")
+
+
+def test_entry_warnings_flag_a_market_value_jump_with_the_ratio() -> None:
+    """The warning names the field, the typed value, the ratio and the old value."""
+    (message,) = financial_entry_warnings(_previous(), {"market_value": 33_500_000})
+    assert message == "Market Value 33,500,000 is 8.4x the last entry (4,000,000)."
+
+
+def test_entry_warnings_ignore_blank_and_zero_fields() -> None:
+    """A blank field carries forward and a zero is refused elsewhere, so no jump."""
+    assert (
+        financial_entry_warnings(_previous(), {"wage": None, "market_value": 0}) == []
+    )
+
+
+def test_entry_warnings_accept_typed_text_amounts() -> None:
+    """Text such as `1.5m` is read the same way the form reads it."""
+    (message,) = financial_entry_warnings(_previous(), {"market_value": "40m"})
+    assert message.startswith("Market Value 40,000,000 is 10.0x")
+
+
+def test_entry_warnings_flag_a_release_clause_below_the_typed_market_value() -> None:
+    """A clause under the typed market value is allowed in game but unusual."""
+    (message,) = financial_entry_warnings(
+        None, {"market_value": 35_500_000, "release_clause": 29_000_000}
+    )
+    assert "Release Clause 29,000,000 is below the Market Value (35,500,000)" in message
+
+
+def test_entry_warnings_use_the_previous_market_value_when_none_is_typed() -> None:
+    """With the market value left blank, the clause is judged against the last one."""
+    (message,) = financial_entry_warnings(_previous(), {"release_clause": 3_000_000})
+    assert "(4,000,000)" in message
+
+
+@pytest.mark.parametrize("clause", [0, None, 4_000_000, 9_000_000])
+def test_entry_warnings_accept_no_clause_or_a_clause_at_or_above_value(
+    clause: int | None,
+) -> None:
+    """No clause (0 or blank) and a clause at or above value are fine."""
+    assert financial_entry_warnings(_previous(), {"release_clause": clause}) == []
+
+
+def test_service_warnings_compare_with_the_entry_on_or_before_the_date(
+    player_service: FinancialsService, mock_dm: MagicMock
+) -> None:
+    """The service finds the last entry on or before the date and compares."""
+    player = MagicMock()
+    player.financial_history = [
+        _snapshot(datetime(2029, 7, 1), wage=20_000),
+        _snapshot(datetime(2031, 7, 1), wage=900_000),
+    ]
+    mock_dm.find_player_by_id.return_value = player
+
+    assert player_service.get_financial_entry_warnings(
+        1, {"wage": 400_000}, "01/07/30"
+    ) == ["Wage 400,000 is 20.0x the last entry (20,000)."]
+    assert (
+        player_service.get_financial_entry_warnings(1, {"wage": 400_000}, "01/07/31")
+        == []
+    )

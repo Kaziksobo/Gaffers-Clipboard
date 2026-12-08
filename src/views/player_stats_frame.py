@@ -17,7 +17,12 @@ from src.contracts.ui import (
     SemanticColorsProtocol,
 )
 from src.exceptions import DataDiscrepancyError, DuplicateRecordError
-from src.utils import safe_float_conversion, safe_int_conversion
+from src.utils import (
+    outfield_pair_violations,
+    rate_count_violations,
+    safe_float_conversion,
+    safe_int_conversion,
+)
 from src.views.base_view_frame import BaseViewFrame
 from src.views.mixins import (
     EntryFocusMixin,
@@ -555,30 +560,7 @@ class PlayerStatsFrame(
                 self.controller.get_frame_class("MatchAddedFrame")
             )
         except DataDiscrepancyError as e:
-            logger.warning("Match discrepancy detected: %s", e.discrepancies)
-            if self.show_discrepancy_alert(e.discrepancies):
-                try:
-                    self.controller.save_buffered_match(force_save=True)
-                    self.controller.show_frame(
-                        self.controller.get_frame_class("MatchAddedFrame")
-                    )
-                except Exception as forced_save_error:
-                    logger.error(
-                        "Error while force-saving match from PlayerStatsFrame: %s",
-                        forced_save_error,
-                        exc_info=True,
-                    )
-                    self.show_error(
-                        "Error Saving Match",
-                        (
-                            "An error occurred while force-saving the match data: "
-                            f"{forced_save_error!s}. Please try again."
-                        ),
-                    )
-            else:
-                self.controller.show_frame(
-                    self.controller.get_frame_class("MatchReviewFrame")
-                )
+            self.handle_match_discrepancy(e)
         except Exception as e:
             # Crucial catch for DataPersistenceError to prevent data loss via hard-crash
             logger.error(
@@ -705,24 +687,18 @@ class PlayerStatsFrame(
         )
 
     def _validate_pairs(self) -> bool:
-        """Validate logical metric pairs against hard relationship rules.
+        """Validate logical stat relationships that cannot be broken.
+
+        Goals cannot exceed shots, assists cannot exceed passes, sprinted distance
+        cannot exceed distance covered, and a rate (tackle success, shot accuracy,
+        pass accuracy, dribble success) must be 0 when its count is 0. The rules
+        are shared with the match review screen and the match save.
 
         Returns:
-            bool: True when all configured metric pairs satisfy constraints,
-                otherwise False.
+            bool: True when every rule holds, otherwise False.
         """
-        return self.validate_pair_hard(
-            self.ui_data,
-            [
-                ("goals", "Goals", "shots", "Shots"),
-                ("assists", "Assists", "passes", "Passes"),
-                (
-                    "distance_sprinted",
-                    "Distance Sprinted",
-                    "distance_covered",
-                    "Distance Covered",
-                ),
-            ],
+        return self.show_rule_violations(
+            outfield_pair_violations(self.ui_data) + rate_count_violations(self.ui_data)
         )
 
     def _validate_maximums(self) -> bool:

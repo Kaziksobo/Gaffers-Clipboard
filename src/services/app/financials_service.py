@@ -44,6 +44,7 @@ from src.utils import (
     format_contract_expiry,
     format_contract_remaining,
     parse_in_game_date_string,
+    parse_money,
 )
 
 logger = logging.getLogger(__name__)
@@ -204,6 +205,69 @@ _CARRIED_FIELDS = (
     ("sell_on_clause", "Sell On Clause (%)"),
 )
 _REQUIRED_FIELDS = frozenset({"wage", "market_value"})
+
+
+# A typed wage or market value this many times above or below the last entry is
+# more likely a stray or missing zero than real growth.
+FINANCIAL_JUMP_FACTOR = 5
+_JUMP_FIELDS = (("wage", "Wage"), ("market_value", "Market Value"))
+
+
+def _typed_amount(value: object) -> int | None:
+    """Read a typed amount as a positive whole number; blank, zero or junk is None."""
+    amount = parse_money(value) if isinstance(value, str) else value
+    return amount if isinstance(amount, int) and amount > 0 else None
+
+
+def financial_entry_warnings(
+    previous: FinancialSnapshot | None, financial_data: FinancialEntryPayload
+) -> list[str]:
+    """List the typed values that look wrong next to the player's last entry.
+
+    Only typed fields are compared: a blank field takes the last entry's value, so
+    it cannot jump. Pure: no I/O.
+
+    - A typed wage or market value more than `FINANCIAL_JUMP_FACTOR` times above
+      or below the previous entry's (usually an extra or missing zero).
+    - A typed release clause below the market value, which the game allows but is
+      unusual. The market value is the typed one, else the previous entry's.
+
+    Args:
+        previous (FinancialSnapshot | None): The player's last entry on or before
+            the in-game date, if any.
+        financial_data (FinancialEntryPayload): The entry as typed.
+
+    Returns:
+        list[str]: One sentence per concern; empty when nothing looks wrong.
+    """
+    warnings: list[str] = []
+    if previous is not None:
+        for key, label in _JUMP_FIELDS:
+            typed = _typed_amount(financial_data.get(key))
+            before = cast("int", getattr(previous, key))
+            if typed is None or before <= 0:
+                continue
+            if typed > before * FINANCIAL_JUMP_FACTOR:
+                warnings.append(
+                    f"{label} {typed:,} is {typed / before:.1f}x the last entry "
+                    f"({before:,})."
+                )
+            elif typed * FINANCIAL_JUMP_FACTOR < before:
+                warnings.append(
+                    f"{label} {typed:,} is {before / typed:.1f}x lower than the "
+                    f"last entry ({before:,})."
+                )
+
+    release = _typed_amount(financial_data.get("release_clause"))
+    market_value = _typed_amount(financial_data.get("market_value"))
+    if market_value is None and previous is not None:
+        market_value = previous.market_value
+    if release is not None and market_value is not None and release < market_value:
+        warnings.append(
+            f"Release Clause {release:,} is below the Market Value "
+            f"({market_value:,}). The game allows this, but it is unusual."
+        )
+    return warnings
 
 
 def _contract_state(
@@ -381,6 +445,23 @@ class FinancialsService:
             "missing": missing,
             "from_date": previous.in_game_date if previous is not None else None,
         }
+
+    def get_financial_entry_warnings(
+        self, player_id: int, financial_data: FinancialEntryPayload, in_game_date: str
+    ) -> list[str]:
+        """List concerns about the typed values, compared with the last entry.
+
+        Args:
+            player_id (int): Id of the selected player.
+            financial_data (FinancialEntryPayload): The entry as typed.
+            in_game_date (str): The in-game date as typed.
+
+        Returns:
+            list[str]: Sentences describing values that look wrong; empty if none.
+        """
+        player = self._data_manager.find_player_by_id(player_id)
+        previous = self._previous_snapshot(player, self._try_parse_date(in_game_date))
+        return financial_entry_warnings(previous, financial_data)
 
     @staticmethod
     def _resolve_blanks(

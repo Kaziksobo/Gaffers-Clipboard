@@ -23,6 +23,7 @@ import customtkinter as ctk
 from src.contracts.backend import MatchOverviewPayload, PlayerPerformancePayload
 from src.contracts.ui import BaseViewThemeProtocol, MatchReviewControllerProtocol
 from src.exceptions import DataDiscrepancyError, PlayerNotFoundInBufferError
+from src.utils import outfield_pair_violations, stat_total_is_acceptable
 from src.views.base_view_frame import BaseViewFrame
 from src.views.mixins import EntryFocusMixin
 
@@ -69,6 +70,8 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
         self.player_vars: dict[str, dict[int, tuple[int, ctk.StringVar]]] = {}
         # player id -> display name, for messages about a player's row
         self.player_names: dict[int, str] = {}
+        # stat -> the team total as first shown, to spot an edit to the scoreline
+        self._initial_team_values: dict[str, str] = {}
 
         # New tracking for live player sums
         self.player_totals_vars: dict[str, ctk.StringVar] = {}
@@ -198,6 +201,7 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
         self.team_vars.clear()
         self.player_vars.clear()
         self.player_names.clear()
+        self._initial_team_values.clear()
 
         outfield_performances: list[PlayerPerformancePayload] = [
             performance
@@ -249,6 +253,7 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
             )
             team_var = ctk.StringVar(value=team_val)
             self.team_vars[stat] = team_var
+            self._initial_team_values[stat] = team_val
 
             team_var.trace_add("write", lambda *_, s=stat: self._update_live_sum(s))
 
@@ -339,7 +344,7 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
         # Visual feedback: Compare player sum to team total
         try:
             team_total = int(self.team_vars[stat_key].get().strip())
-            is_match = player_sum == team_total
+            is_match = stat_total_is_acceptable(stat_key, team_total, player_sum)
         except ValueError:
             is_match = False
 
@@ -374,6 +379,9 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
             self.show_error("Invalid Input", "\n".join(errs))
             return
 
+        if not self._confirm_scoreline_change(updated_overview):
+            return
+
         try:
             self._submit_manual_corrections(updated_overview, updated_performances)
 
@@ -393,10 +401,7 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
             logger.warning(
                 "Manual corrections submitted, but discrepancies still exist."
             )
-            self._handle_remaining_discrepancies(
-                discrepancies=e.discrepancies,
-                updated_performances=updated_performances,
-            )
+            self._handle_remaining_discrepancies(e, updated_performances)
 
         except Exception as e:
             # Catch file IO errors or other unexpected crashes
@@ -404,6 +409,35 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
                 f"Critical error during correction submission: {e}", exc_info=True
             )
             self.show_error("Save Failed", f"An unexpected error occurred: {e}")
+
+    def _confirm_scoreline_change(self, updated_overview: dict[str, int]) -> bool:
+        """Ask for confirmation when the club's score was edited on this screen.
+
+        The score is read from the match overview, so changing it to make the
+        players' goals add up hides a misread player stat. Editing it is allowed,
+        but only after the user confirms.
+
+        Args:
+            updated_overview (dict[str, int]): The team totals as now entered.
+
+        Returns:
+            bool: True when the score is unchanged or the user confirmed the change.
+        """
+        initial = self._initial_team_values.get("goals")
+        new = updated_overview.get("goals")
+        if initial is None or new is None or str(new) == initial:
+            return True
+        return self.soft_validate(
+            warning_key="review_scoreline_change",
+            value=(initial, new),
+            title="Scoreline Changed",
+            message=(
+                f"You changed the club's score from {initial} to {new}. The score "
+                "comes from the match overview screen, so only change it if it was "
+                "misread. If the players' goals are wrong instead, correct those."
+                "\n\nIs the new score correct?"
+            ),
+        )
 
     def _collect_updated_review_values(
         self,
@@ -433,24 +467,35 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
 
     def _handle_remaining_discrepancies(
         self,
-        discrepancies: dict[str, dict[str, int | float]],
+        error: DataDiscrepancyError,
         updated_performances: dict[int, dict[str, int | float]],
     ) -> None:
-        if self.show_discrepancy_alert(discrepancies):
+        """Show what is still wrong after a correction and act on the choice.
+
+        Args:
+            error (DataDiscrepancyError): The findings from the re-validation.
+            updated_performances (dict[int, dict[str, int | float]]): The values
+                just entered, kept in the grid if it is redrawn.
+        """
+        choice = self.show_discrepancy_alert(error)
+        if choice == "force":
             try:
                 self.controller.save_buffered_match(force_save=True)
                 self.controller.show_frame(
                     self.controller.get_frame_class("MatchAddedFrame")
                 )
+            except DataDiscrepancyError as again:
+                self._handle_remaining_discrepancies(again, updated_performances)
             except Exception as e:
                 logger.error(f"Critical error during forced save: {e}", exc_info=True)
                 self.show_error("Save Failed", f"An unexpected error occurred: {e}")
             return
 
-        self._repopulate_review_grid(
-            discrepancies=discrepancies,
-            updated_performances=updated_performances,
-        )
+        if error.discrepancies:
+            self._repopulate_review_grid(
+                discrepancies=error.discrepancies,
+                updated_performances=updated_performances,
+            )
 
     def _repopulate_review_grid(
         self,
@@ -540,6 +585,35 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
                             errors.append(f"{player}: {k} must be >= 0.")
                     except (TypeError, ValueError):
                         errors.append(f"{player}: {k} must be a whole number.")
+        errors.extend(self._pair_rule_errors(updated_performances))
+        return errors
+
+    def _pair_rule_errors(
+        self, updated_performances: dict[int, dict[str, int | float]]
+    ) -> list[str]:
+        """Check the corrected values against the shared stat-pair rules.
+
+        Each player's corrected stats are merged over their buffered performance,
+        so a pair involving a stat that is not shown here (assists and passes, for
+        example) is still checked. The same rules run on the entry forms.
+
+        Args:
+            updated_performances (dict[int, dict[str, int | float]]): Corrected
+                stats per player id.
+
+        Returns:
+            list[str]: One sentence per broken rule, prefixed with the player.
+        """
+        _, originals, _ = self.controller.get_match_review_context()
+        by_id = {p.get("player_id"): p for p in originals}
+        errors: list[str] = []
+        for player_id, updates in updated_performances.items():
+            merged = {**by_id.get(player_id, {}), **updates}
+            player = self.player_names.get(player_id, f"Player {player_id}")
+            errors.extend(
+                f"{player}: {violation}"
+                for violation in outfield_pair_violations(merged)
+            )
         return errors
 
     def _on_cancel_exit_review(self) -> None:
@@ -548,5 +622,16 @@ class MatchReviewFrame(BaseViewFrame, EntryFocusMixin):
 
     def _on_cancel_save_review(self) -> None:
         self.controller.cancel_match_review()
-        self.controller.save_buffered_match(force_save=True)
+        try:
+            self.controller.save_buffered_match(force_save=True)
+        except DataDiscrepancyError as e:
+            # Only impossible facts survive a force-save: say what they are and
+            # redraw the grid so they can be fixed.
+            self.show_discrepancy_alert(e)
+            self.on_show()
+            return
+        except Exception as e:
+            logger.error(f"Critical error during forced save: {e}", exc_info=True)
+            self.show_error("Save Failed", f"An unexpected error occurred: {e}")
+            return
         self.controller.show_frame(self.controller.get_frame_class("MatchAddedFrame"))

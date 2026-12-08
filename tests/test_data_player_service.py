@@ -14,7 +14,7 @@ from datetime import datetime
 
 import pytest
 
-from src.schemas import Player, PlayerMovement
+from src.schemas import GKAttributeSnapshot, Player, PlayerMovement
 from src.services.data.player_service import PlayerService
 
 _SIGNED = PlayerMovement(kind="signed", in_game_date="01/08/24")
@@ -524,3 +524,58 @@ def test_find_identical_player_matches_nobody_when_a_detail_is_missing(
     } | missing
 
     assert data_player_service.find_identical_player([player], **details) is None  # type: ignore[arg-type]
+
+
+def _gk_snapshot(
+    entered: datetime,
+    in_game_date: str,
+    *,
+    diving: int = 78,
+    position: str = "GK",
+) -> GKAttributeSnapshot:
+    return GKAttributeSnapshot.model_validate(
+        {
+            "datetime": entered,
+            "in_game_date": in_game_date,
+            "position": position,
+            "diving": diving,
+            "handling": 78,
+            "kicking": 82,
+            "reflexes": 81,
+            "positioning": 76,
+        }
+    )
+
+
+def test_is_repeat_snapshot_ignores_the_entry_time() -> None:
+    """Same date and values entered later is a repeat."""
+    player = _player(positions=["GK"])
+    player.attribute_history.append(_gk_snapshot(datetime(2026, 1, 1), "01/07/30"))
+
+    repeat = _gk_snapshot(datetime(2026, 2, 2), "01/07/30")
+
+    assert PlayerService.is_repeat_snapshot(player, repeat)
+
+
+@pytest.mark.parametrize(
+    ("in_game_date", "diving"),
+    [("02/07/30", 78), ("01/07/30", 79)],
+    ids=["different date", "different value"],
+)
+def test_is_repeat_snapshot_needs_the_same_date_and_values(
+    in_game_date: str, diving: int
+) -> None:
+    """A different date or any different attribute is a genuine new update."""
+    player = _player(positions=["GK"])
+    player.attribute_history.append(_gk_snapshot(datetime(2026, 1, 1), "01/07/30"))
+
+    update = _gk_snapshot(datetime(2026, 2, 2), in_game_date, diving=diving)
+
+    assert not PlayerService.is_repeat_snapshot(player, update)
+
+
+def test_is_repeat_snapshot_is_false_for_a_player_with_no_snapshots() -> None:
+    """With no earlier snapshot there is nothing to repeat."""
+    assert not PlayerService.is_repeat_snapshot(
+        _player(positions=["GK"]), _gk_snapshot(datetime(2026, 1, 1), "01/07/30")
+    )

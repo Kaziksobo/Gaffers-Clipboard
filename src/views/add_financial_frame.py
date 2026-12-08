@@ -20,7 +20,7 @@ from src.schemas import (
     FINANCIAL_SELL_ON_CLAUSE_MAX,
     FINANCIAL_SELL_ON_CLAUSE_MIN,
 )
-from src.utils import safe_int_conversion
+from src.utils import parse_money
 from src.views.base_view_frame import BaseViewFrame
 from src.views.mixins import EntryFocusMixin, PlayerDropdownMixin
 from src.views.widgets.scrollable_dropdown import ScrollableDropdown
@@ -309,20 +309,17 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
             )
             return
 
-        ui_data: dict[str, int | None] = {
-            key: safe_int_conversion(
-                var.get()
-                .replace(",", "")
-                .replace("£", "")
-                .replace("$", "")
-                .replace("€", "")
-                .replace("k", "000")
-                .replace("m", "000000")
-                .strip()
+        ui_data, unreadable = self._read_money_fields()
+        if unreadable:
+            self.show_warning(
+                title="Couldn't Read Value",
+                message=(
+                    f"Couldn't read {', '.join(unreadable)}. Enter a number such as "
+                    "45000, 45k or 1.5m, or leave the field blank to keep the last "
+                    "update's value."
+                ),
             )
-            for key, var in self.data_vars.items()
-            if key != "contract_left"
-        }
+            return
 
         if not self._validate_typed_values(ui_data):
             return
@@ -353,6 +350,8 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
             "release_clause": ui_data["release_clause"],
             "sell_on_clause": ui_data["sell_on_clause"],
         }
+        if not self._confirm_typed_values(player["id"], payload, in_game_date):
+            return
         if not self._confirm_carried_values(player["id"], payload, in_game_date):
             return
 
@@ -374,6 +373,56 @@ class AddFinancialFrame(BaseViewFrame, PlayerDropdownMixin, EntryFocusMixin):
             self.show_error(
                 "Error Saving Data", f"An error occurred: {e!s}\n\nPlease try again."
             )
+
+    def _read_money_fields(self) -> tuple[dict[str, int | None], list[str]]:
+        """Parse the money and clause entries, noting any that can't be read.
+
+        Blank entries are None (they take the last update's value); an entry with
+        text that is not a number is also None but its label is reported, so a typo
+        is never mistaken for a blank.
+
+        Returns:
+            tuple[dict[str, int | None], list[str]]: The parsed values keyed by
+            field, and the labels of the entries that could not be read.
+        """
+        labels = dict(self.stat_definitions)
+        values: dict[str, int | None] = {}
+        unreadable: list[str] = []
+        for key, var in self.data_vars.items():
+            if key == "contract_left":
+                continue
+            text = var.get()
+            amount = parse_money(text)
+            if amount is None and text.strip():
+                unreadable.append(labels.get(key, key))
+            values[key] = amount
+        return values, unreadable
+
+    def _confirm_typed_values(
+        self, player_id: int, payload: FinancialEntryPayload, in_game_date: str
+    ) -> bool:
+        """Ask the user to confirm typed values that look wrong next to the last entry.
+
+        Args:
+            player_id (int): The selected player's id.
+            payload (FinancialEntryPayload): The entry as typed.
+            in_game_date (str): The validated in-game date.
+
+        Returns:
+            bool: True when nothing looks wrong or the user confirmed the values.
+        """
+        concerns = self.controller.get_financial_entry_warnings(
+            player_id, payload, in_game_date
+        )
+        if not concerns:
+            return True
+        lines = "\n".join(f"- {concern}" for concern in concerns)
+        return self.soft_validate(
+            warning_key="financial_entry_values",
+            value=tuple(concerns),
+            title="Check These Values",
+            message=f"{lines}\n\nAre these correct?",
+        )
 
     def _validate_typed_values(self, ui_data: dict[str, int | None]) -> bool:
         """Check the values the user typed; blank fields are left for the carry-over.
