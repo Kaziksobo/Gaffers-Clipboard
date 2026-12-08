@@ -372,6 +372,11 @@ class CareerCreationControllerProtocol(Protocol):
 
     PROJECT_ROOT: Path
 
+    def describe_matching_career(
+        self, club_name: str, starting_season: str
+    ) -> str | None:
+        """Describe an existing career with this club and season, or None."""
+
     def save_new_career(
         self,
         club_name: str,

@@ -41,6 +41,7 @@ from src.utils import (
     match_impossible_issues,
     parse_in_game_date_string,
     played_during_injury,
+    same_team_name,
     stat_total_is_acceptable,
 )
 
@@ -240,9 +241,15 @@ class MatchService:
                 )
                 findings.anomalies += notes
 
-        duplicate = None if force_save else self._duplicate_note(overview)
-        if duplicate is not None:
-            findings.anomalies.append(duplicate)
+        if not force_save:
+            findings.anomalies += [
+                note
+                for note in (
+                    self._club_missing_note(overview),
+                    self._duplicate_note(overview),
+                )
+                if note is not None
+            ]
         return findings
 
     def _availability_findings(
@@ -337,14 +344,36 @@ class MatchService:
     def _club_side(
         self, overview: MatchOverviewPayload
     ) -> Literal["home", "away"] | None:
-        """Return which side the career's club is on, or None without a career."""
+        """Return which side the career's club is on.
+
+        Team names are compared ignoring case, accents and FC/CF, so `valencia cf`
+        is the club. Returns None when there is no career or when neither team in
+        the overview is the club (see `_club_missing_note`), so checks that need
+        the club's side are skipped instead of being run against the wrong team.
+        """
         career_meta = self.data_manager.get_current_career_metadata()
         if not career_meta:
             return None
+        if same_team_name(str(overview.get("home_team_name")), career_meta.club_name):
+            return "home"
+        if same_team_name(str(overview.get("away_team_name")), career_meta.club_name):
+            return "away"
+        return None
+
+    def _club_missing_note(self, overview: MatchOverviewPayload) -> str | None:
+        """Describe a match in which neither team is the career's club, if so.
+
+        Usually a mistyped club name. Returns None without a career, or when the
+        club is one of the two teams.
+        """
+        career_meta = self.data_manager.get_current_career_metadata()
+        if not career_meta or self._club_side(overview) is not None:
+            return None
         return (
-            "home"
-            if overview.get("home_team_name") == career_meta.club_name
-            else "away"
+            f"Neither {overview.get('home_team_name')} nor "
+            f"{overview.get('away_team_name')} is {career_meta.club_name}, so the "
+            "player stats could not be checked against your team. Check the team "
+            "names."
         )
 
     @staticmethod
@@ -431,15 +460,10 @@ class MatchService:
                 details, including expected team total, actual player sum, and
                 a strictness flag indicating validation severity.
         """
-        career_meta = self.data_manager.get_current_career_metadata()
-        if not career_meta:
-            logger.debug("No career metadata available for stat cohesion check.")
+        home_or_away = self._club_side(overview)
+        if home_or_away is None:
+            logger.debug("No club side available for stat cohesion check.")
             return {}
-        career_name: str = career_meta.club_name
-        home_team = overview.get("home_team_name")
-        home_or_away: Literal["home", "away"] = (
-            "home" if home_team == career_name else "away"
-        )
         raw_user_stats = overview.get(f"{home_or_away}_stats", {})
         if isinstance(raw_user_stats, dict):
             user_stats = cast(MatchStatsPayload, raw_user_stats)

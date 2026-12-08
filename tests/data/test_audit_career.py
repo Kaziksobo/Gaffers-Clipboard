@@ -89,19 +89,27 @@ def test_real_datasets_have_nothing_impossible(
 def test_goals_above_shots_is_impossible(
     audit: ModuleType, valencia: CareerRecords
 ) -> None:
-    """A player with more goals than shots is reported as a broken stat rule."""
+    """A player with more goals than shots makes the row unreadable, with the reason.
+
+    The data model refuses such a row, so the match is reported as unreadable.
+    """
     _, performance = _outfield(valencia)
     performance["goals"] = performance["shots"] + 1
 
     findings = _run(audit, valencia)
 
-    assert "stat rule" in _categories(findings, "impossible")
+    assert any(
+        f.severity == "impossible"
+        and f.category == "unreadable"
+        and "should not be greater than Shots" in f.message
+        for f in findings
+    )
 
 
 def test_a_rate_above_zero_with_a_zero_count_is_impossible(
     audit: ModuleType, valencia: CareerRecords
 ) -> None:
-    """Shot accuracy with no shots is reported."""
+    """Shot accuracy with no shots makes the row unreadable, with the reason."""
     _, performance = _outfield(valencia)
     performance["shots"] = 0
     performance["goals"] = 0
@@ -110,9 +118,23 @@ def test_a_rate_above_zero_with_a_zero_count_is_impossible(
     findings = _run(audit, valencia)
 
     assert any(
-        f.category == "stat rule" and "Shot Accuracy is 60%" in f.message
+        f.severity == "impossible"
+        and f.category == "unreadable"
+        and "Shot Accuracy is 60%" in f.message
         for f in findings
     )
+
+
+def test_assists_above_passes_is_a_stat_rule_break(
+    audit: ModuleType, valencia: CareerRecords
+) -> None:
+    """Assists above passes is not part of the data model, so the audit reports it."""
+    _, performance = _outfield(valencia)
+    performance["assists"] = performance["passes"] + 1
+
+    findings = _run(audit, valencia)
+
+    assert any(f.category == "stat rule" and "Assists" in f.message for f in findings)
 
 
 def test_players_scoring_more_than_the_club_is_impossible(
@@ -391,7 +413,7 @@ def test_the_command_exits_one_when_something_is_impossible(
 
     out = capsys.readouterr().out
     assert code == 1
-    assert "stat rule" in out
+    assert "unreadable" in out
     assert "CHECK (" in out
 
 

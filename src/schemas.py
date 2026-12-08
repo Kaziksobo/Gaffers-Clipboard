@@ -43,7 +43,9 @@ from src.utils import (
     is_contract_expiry_date,
     loan_end_date,
     loan_in_contract_expiry,
+    outfield_pair_violations,
     parse_in_game_date_string,
+    rate_count_violations,
 )
 
 logger = logging.getLogger(__name__)
@@ -955,6 +957,33 @@ class OutfieldPlayerPerformance(BaseModel):
                 f"distance_sprinted ({self.distance_sprinted}) cannot exceed "
                 f"distance_covered ({self.distance_covered})"
             )
+        return self
+
+    @model_validator(mode="after")
+    def validate_goals_and_rates(self) -> "OutfieldPlayerPerformance":
+        """Validate goals against shots, and each rate against its count.
+
+        A player cannot score more goals than they had shots, and with no tackles,
+        shots, passes or dribbles the success rate or accuracy is 0. These are the
+        same rules (`src.utils`) the entry forms and the match save apply, so no
+        code path can store a row that breaks them.
+        """
+        problems = outfield_pair_violations(
+            {"goals": self.goals, "shots": self.shots}
+        ) + rate_count_violations(
+            {
+                "tackles": self.tackles,
+                "tackle_success_rate": self.tackle_success_rate,
+                "shots": self.shots,
+                "shot_accuracy": self.shot_accuracy,
+                "passes": self.passes,
+                "pass_accuracy": self.pass_accuracy,
+                "dribbles": self.dribbles,
+                "dribble_success_rate": self.dribble_success_rate,
+            }
+        )
+        if problems:
+            raise ValueError("; ".join(problems))
         return self
 
 

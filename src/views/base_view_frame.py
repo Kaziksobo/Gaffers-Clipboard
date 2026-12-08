@@ -21,7 +21,6 @@ Design notes:
 """
 
 import logging
-import re
 import tkinter as tk
 from datetime import datetime
 from typing import Any, Literal, get_args
@@ -62,8 +61,10 @@ from src.utils import (
     MATCH_CROSS_SEASON_MAX_DAYS_AFTER,
     MATCH_SAME_SEASON_MAX_DAYS_AFTER,
     is_before_reference,
+    is_consecutive_season,
     max_days_after_latest_match,
     normalize_height,
+    normalize_season,
     parse_in_game_date_string,
 )
 from src.views.widgets.custom_alert import CustomAlert
@@ -846,23 +847,30 @@ class BaseViewFrame(ctk.CTkFrame):
         Returns:
             str | None: Normalized `YY/YY` season string, or None when invalid.
         """
-        season: str = season.strip()
-        if re.match(r"^(\d{2})/(\d{2})$", season):
-            return season
+        normalized = normalize_season(season)
+        if normalized is None:
+            logger.warning(f"Season validation failed for input: {season.strip()}")
+            self.show_warning(
+                title="Invalid Season Format",
+                message=(
+                    "Season must be in the format '24/25' or '2024/2025'. "
+                    "Please correct it before proceeding."
+                ),
+            )
+            return None
 
-        if long_match := re.match(r"^(\d{2})\d{2}/(\d{2})\d{2}$", season):
-            start_suffix, end_suffix = long_match.groups()
-            return f"{start_suffix}/{end_suffix}"
-
-        logger.warning(f"Season validation failed for input: {season}")
-        self.show_warning(
-            title="Invalid Season Format",
-            message=(
-                "Season must be in the format '24/25' or '2024/2025'. "
-                "Please correct it before proceeding."
-            ),
-        )
-        return None
+        if not is_consecutive_season(normalized):
+            logger.warning(f"Season is not consecutive years: {normalized}")
+            self.show_warning(
+                title="Invalid Season",
+                message=(
+                    f"'{season.strip()}' is not a season: the second year must "
+                    "be the year after the first, like '24/25' or '2024/2025'. "
+                    "Please correct it before proceeding."
+                ),
+            )
+            return None
+        return normalized
 
     def validate_half_length(
         self,
@@ -1071,14 +1079,14 @@ class BaseViewFrame(ctk.CTkFrame):
         return False
 
     def validate_minutes_played(
-        self, minutes: int | None, max_minutes: int = 150
+        self, minutes: int | None, max_minutes: int = 130
     ) -> bool:
         """Soft-validate minutes played for positive and realistic bounds.
 
         Args:
             minutes (int | None): Minutes played value.
             max_minutes (int): Upper bound for expected match minutes.
-                Defaults to 150.
+                Defaults to 130 (stored minutes reach about 122 with extra time).
 
         Returns:
             bool: True when valid or user-confirmed, otherwise False.
@@ -1688,6 +1696,13 @@ class BaseViewFrame(ctk.CTkFrame):
                 f"{player_name or 'the player'}'s last match appearance"
             ),
         )
+
+    def current_club_name(self) -> str | None:
+        """Return the active career's club name, or None when it is not known."""
+        if not isinstance(self.controller, CareerDetailsControllerProtocol):
+            return None
+        career: CareerMetadata | None = self.controller.get_current_career_details()
+        return career.club_name if career is not None else None
 
     def _get_career_floor_date(self) -> datetime | None:
         """Derive the earliest plausible in-game date for the active career.

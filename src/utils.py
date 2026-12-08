@@ -468,6 +468,55 @@ def _fold_name(name: str) -> str:
     return " ".join(token for token in cleaned.split() if token not in _CLUB_TOKENS)
 
 
+def same_team_name(first: str, second: str) -> bool:
+    """Say whether two team names are the same once case, accents and FC/CF are ignored.
+
+    Args:
+        first (str): One team name.
+        second (str): Another team name.
+
+    Returns:
+        bool: True when both fold to the same non-empty key, so `valencia cf` and
+        `Valencia CF` (or `Atletico` and `Atlético`) are the same team.
+    """
+    key = _fold_name(first)
+    return bool(key) and key == _fold_name(second)
+
+
+_SEASON_SHORT = re.compile(r"^(\d{2})/(\d{2})$")
+_SEASON_LONG = re.compile(r"^\d{2}(\d{2})/\d{2}(\d{2})$")
+
+
+def normalize_season(text: str) -> str | None:
+    """Normalize a typed season to `YY/YY`, or None when it is not in that shape.
+
+    Accepts the short form (`24/25`) and the long form (`2024/2025`, shortened to
+    its last two digits). It only checks the shape, not that the years follow each
+    other: see `is_consecutive_season`.
+
+    Args:
+        text (str): The season as typed.
+
+    Returns:
+        str | None: `YY/YY`, or None for anything else.
+    """
+    cleaned = text.strip()
+    found = _SEASON_SHORT.match(cleaned) or _SEASON_LONG.match(cleaned)
+    return f"{found.group(1)}/{found.group(2)}" if found else None
+
+
+def is_consecutive_season(season: str) -> bool:
+    """Say whether a `YY/YY` season ends the year after it starts (`24/25`, `99/00`).
+
+    Args:
+        season (str): A season in `YY/YY` form, as returned by `normalize_season`.
+
+    Returns:
+        bool: True when the end year is the start year plus one (modulo 100).
+    """
+    return int(season[3:5]) == (int(season[0:2]) + 1) % 100
+
+
 def find_similar_names(
     candidate: str, known: Iterable[str], cutoff: float = SIMILAR_NAME_CUTOFF
 ) -> list[str]:

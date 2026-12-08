@@ -17,9 +17,10 @@ from src.services.app.match_service import MatchService
 
 @pytest.fixture
 def mock_dm() -> MagicMock:
-    """Return a MagicMock DataManager that knows of no saved matches."""
+    """Return a MagicMock DataManager with no saved matches and no career loaded."""
     data_manager = MagicMock()
     data_manager.find_matching_match.return_value = None
+    data_manager.get_current_career_metadata.return_value = None
     return data_manager
 
 

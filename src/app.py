@@ -408,6 +408,23 @@ class App(ctk.CTk):
         """
         return self._career_service.get_all_career_names()
 
+    def describe_matching_career(
+        self, club_name: str, starting_season: str
+    ) -> str | None:
+        """Describe an existing career with the same club and starting season.
+
+        Delegates to `CareerService.describe_matching_career`. Lets the create
+        career form warn before a duplicate career is made.
+
+        Args:
+            club_name (str): The new career's club.
+            starting_season (str): The new career's season, `YY/YY`.
+
+        Returns:
+            str | None: A short description of the existing career, or None.
+        """
+        return self._career_service.describe_matching_career(club_name, starting_season)
+
     def save_new_career(
         self,
         club_name: str,

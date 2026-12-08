@@ -21,6 +21,7 @@ from src.utils import (
     is_possession_total_plausible,
     safe_float_conversion,
     safe_int_conversion,
+    same_team_name,
 )
 from src.views.base_view_frame import BaseViewFrame
 from src.views.mixins import EntryFocusMixin, OCRDataMixin
@@ -422,6 +423,8 @@ class MatchStatsFrame(BaseViewFrame, OCRDataMixin, EntryFocusMixin):
             return False
 
         self._check_similar_team_names()
+        if not self._confirm_club_is_playing():
+            return False
 
         self._collect_and_convert()
 
@@ -455,6 +458,32 @@ class MatchStatsFrame(BaseViewFrame, OCRDataMixin, EntryFocusMixin):
             return False
 
         return self._buffer_data() if self._validate_maximum() else False
+
+    def _confirm_club_is_playing(self) -> bool:
+        """Ask for confirmation when neither team typed is the career's club.
+
+        Usually the club's own name was mistyped, in which case the player stats
+        would be checked against the wrong team.
+
+        Returns:
+            bool: True when the club is one of the two teams (or the club is not
+            known) or the user confirmed the names.
+        """
+        club = self.current_club_name()
+        home = self.home_team_name_var.get().strip()
+        away = self.away_team_name_var.get().strip()
+        if club is None or same_team_name(home, club) or same_team_name(away, club):
+            return True
+        return self.soft_validate(
+            warning_key="club_not_playing",
+            value=(home.casefold(), away.casefold()),
+            title="Your Club Isn't In This Match",
+            message=(
+                f"Neither {home} nor {away} is {club}. If your club's name is "
+                "mistyped, the player stats will be checked against the wrong "
+                "team.\n\nAre the team names correct?"
+            ),
+        )
 
     def _check_similar_team_names(self) -> None:
         """Offer to swap a new team name for a very similar existing one.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 
 import pytest
 from pydantic import ValidationError
@@ -746,3 +747,78 @@ def test_player_parse_sold_date_rejects_invalid_string() -> None:
     """Player.date_sold raises ValidationError for an unparseable date string."""
     with pytest.raises(ValidationError):
         Player.model_validate(_player_payload(sold=True, date_sold="not-a-date"))
+
+
+# ---------------------------------------------------------------------------
+# OutfieldPlayerPerformance: goals against shots, rates against counts
+# ---------------------------------------------------------------------------
+
+
+def _outfield_payload(**overrides: object) -> dict[str, object]:
+    """Return a valid outfield performance payload with a few overrides."""
+    payload: dict[str, object] = {
+        "performance_type": "Outfield",
+        "positions_played": ["CM"],
+        "goals": 1,
+        "assists": 0,
+        "shots": 3,
+        "shot_accuracy": 66,
+        "passes": 40,
+        "pass_accuracy": 85,
+        "dribbles": 4,
+        "dribble_success_rate": 50,
+        "tackles": 3,
+        "tackle_success_rate": 66,
+        "offsides": 0,
+        "fouls_committed": 1,
+        "possession_won": 5,
+        "possession_lost": 7,
+        "minutes_played": 90,
+        "distance_covered": 10.0,
+        "distance_sprinted": 1.0,
+        "player_id": 1,
+    }
+    return payload | overrides
+
+
+def test_a_consistent_outfield_performance_is_accepted() -> None:
+    """Goals within shots and rates with real counts validate."""
+    OutfieldPlayerPerformance.model_validate(_outfield_payload())
+
+
+def test_goals_equal_to_shots_is_accepted() -> None:
+    """Scoring with every shot is possible."""
+    OutfieldPlayerPerformance.model_validate(_outfield_payload(goals=3, shots=3))
+
+
+def test_more_goals_than_shots_is_rejected() -> None:
+    """A player cannot score more goals than they had shots."""
+    with pytest.raises(ValidationError, match=r"Goals .* should not be greater"):
+        OutfieldPlayerPerformance.model_validate(_outfield_payload(goals=4, shots=3))
+
+
+@pytest.mark.parametrize(
+    ("count", "rate", "label"),
+    [
+        ("tackles", "tackle_success_rate", "Tackle Success"),
+        ("shots", "shot_accuracy", "Shot Accuracy"),
+        ("passes", "pass_accuracy", "Pass Accuracy"),
+        ("dribbles", "dribble_success_rate", "Dribble Success"),
+    ],
+)
+def test_a_rate_above_zero_with_a_zero_count_is_rejected(
+    count: str, rate: str, label: str
+) -> None:
+    """With no tackles, shots, passes or dribbles the rate must be 0."""
+    overrides: dict[str, object] = {count: 0, rate: 50}
+    if count == "shots":
+        overrides["goals"] = 0
+    with pytest.raises(ValidationError, match=re.escape(f"{label} is 50%")):
+        OutfieldPlayerPerformance.model_validate(_outfield_payload(**overrides))
+
+
+def test_a_zero_count_with_a_zero_rate_is_accepted() -> None:
+    """No shots and no accuracy is a consistent row."""
+    OutfieldPlayerPerformance.model_validate(
+        _outfield_payload(goals=0, shots=0, shot_accuracy=0)
+    )

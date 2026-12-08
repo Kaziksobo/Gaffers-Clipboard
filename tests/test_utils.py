@@ -15,14 +15,17 @@ from src.utils import (
     form_score_to_colour,
     has_unprintable_characters,
     is_before_reference,
+    is_consecutive_season,
     is_possession_total_plausible,
     max_days_after_latest_match,
     normalize_height,
+    normalize_season,
     normalize_team_name,
     parse_money,
     safe_float_conversion,
     safe_int_conversion,
     safe_normalize_name,
+    same_team_name,
     scale_coordinates,
     season_start_year,
 )
@@ -591,3 +594,71 @@ def test_find_near_names_ignores_blank_input_and_blank_known_names() -> None:
     """Nothing is suggested for an empty name."""
     assert find_near_names("", ["John Smith"]) == []
     assert find_near_names("John Smith", ["", "   "]) == []
+
+
+# ---------------------------------------------------------------------------
+# normalize_season / is_consecutive_season
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("typed", "expected"),
+    [
+        ("24/25", "24/25"),
+        ("  24/25 ", "24/25"),
+        ("2024/2025", "24/25"),  # the long form keeps its last two digits
+        ("1999/2000", "99/00"),
+        ("2024/25", None),
+        ("24-25", None),
+        ("24/5", None),
+        ("", None),
+        ("abcd", None),
+    ],
+)
+def test_normalize_season_accepts_short_and_long_forms(
+    typed: str, expected: str | None
+) -> None:
+    """Both forms normalise to YY/YY; anything else is not a season shape."""
+    assert normalize_season(typed) == expected
+
+
+@pytest.mark.parametrize(
+    ("season", "expected"),
+    [
+        ("24/25", True),
+        ("99/00", True),  # rolls over the century
+        ("09/10", True),
+        ("24/30", False),
+        ("24/24", False),
+        ("25/24", False),
+        ("00/99", False),
+    ],
+)
+def test_a_season_must_end_the_year_after_it_starts(
+    season: str, expected: bool
+) -> None:
+    """The second year is the first plus one, modulo 100."""
+    assert is_consecutive_season(season) is expected
+
+
+# ---------------------------------------------------------------------------
+# same_team_name
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "expected"),
+    [
+        ("Valencia CF", "valencia cf", True),
+        ("Valencia CF", "Valencia", True),  # FC/CF is ignored
+        ("Atlético Madrid", "Atletico Madrid", True),
+        ("Real Madrid", "Real Betis", False),
+        ("", "", False),  # nothing is not a match
+        ("FC", "CF", False),
+    ],
+)
+def test_same_team_name_ignores_case_accents_and_club_suffixes(
+    first: str, second: str, expected: bool
+) -> None:
+    """Team names are the same when they fold to the same non-empty key."""
+    assert same_team_name(first, second) is expected

@@ -72,7 +72,7 @@ from src.schemas import (
     SuspensionRecord,
 )
 from src.services import data as data_services
-from src.utils import parse_in_game_date_string
+from src.utils import parse_in_game_date_string, same_team_name
 
 logger = logging.getLogger(__name__)
 
@@ -247,6 +247,40 @@ class DataManager:
             duplicate_club_names=duplicate_club_names,
             metadata_by_folder=metadata_by_folder,
         )
+
+    def find_matching_career(
+        self, club_name: str, starting_season: str
+    ) -> CareerMetadata | None:
+        """Find an existing career with the same club and starting season.
+
+        Used to warn before a second career is created with the same club and
+        season as one the user already has. Club names are compared ignoring case,
+        accents and FC/CF. Reads the registry and each career's metadata; never
+        writes.
+
+        Args:
+            club_name (str): The new career's club.
+            starting_season (str): The new career's season, `YY/YY`.
+
+        Returns:
+            CareerMetadata | None: The first existing career that matches, or None.
+        """
+        registry: list[CareerDetail] = self._json_service.load_json(
+            self.careers_details_path, CareerDetail
+        )
+        for detail in registry:
+            metadata = self._json_service.load_json(
+                self.data_folder / detail.folder_name / "metadata.json",
+                CareerMetadata,
+                is_list=False,
+            )
+            if (
+                metadata is not None
+                and metadata.starting_season == starting_season
+                and same_team_name(metadata.club_name, club_name)
+            ):
+                return metadata
+        return None
 
     def get_career_details(self, career_name: str) -> CareerMetadata | None:
         """Load the metadata model for a specific career using its display string.

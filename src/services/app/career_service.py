@@ -69,6 +69,27 @@ class CareerService:
         if not self._data_manager.load_career(career_name):
             raise ValueError(f"Career '{career_name}' could not be loaded.")
 
+    def describe_matching_career(
+        self, club_name: str, starting_season: str
+    ) -> str | None:
+        """Describe an existing career with the same club and starting season.
+
+        Args:
+            club_name (str): The new career's club.
+            starting_season (str): The new career's season, `YY/YY`.
+
+        Returns:
+            str | None: Text such as `Valencia CF, managed by Ruben Baraja (started
+            24/25)`, or None when no existing career matches.
+        """
+        existing = self._data_manager.find_matching_career(club_name, starting_season)
+        if existing is None:
+            return None
+        return (
+            f"{existing.club_name}, managed by {existing.manager_name} "
+            f"(started {existing.starting_season})"
+        )
+
     def save_new_career(
         self,
         club_name: str,

@@ -379,7 +379,9 @@ class CreateCareerFrame(BaseViewFrame, EntryFocusMixin):
             )
             return
 
-        if not self.validate_half_length(length):
+        if not (
+            self.validate_half_length(length) and self._confirm_new_career(club, season)
+        ):
             return
 
         if not self._save_and_activate(
@@ -393,6 +395,32 @@ class CreateCareerFrame(BaseViewFrame, EntryFocusMixin):
             else self.league_entry.get(),
         ):
             return
+
+    def _confirm_new_career(self, club: str, season: str) -> bool:
+        """Ask for confirmation when the club and season already have a career.
+
+        Starting a second career with the same club and season is usually a repeat
+        click or a forgotten save, and the two would look alike in the career list.
+
+        Args:
+            club (str): The new career's club.
+            season (str): The new career's starting season, `YY/YY`.
+
+        Returns:
+            bool: True when no such career exists or the user confirmed.
+        """
+        existing = self.controller.describe_matching_career(club, season)
+        if existing is None:
+            return True
+        return self.soft_validate(
+            warning_key="duplicate_career",
+            value=(club.casefold(), season),
+            title="Career Already Exists",
+            message=(
+                f"You already have a career with {existing}.\n\n"
+                "Create another one with the same club and starting season?"
+            ),
+        )
 
     def _check_league(self) -> None:
         """Validate league selection and record missing-state errors.
