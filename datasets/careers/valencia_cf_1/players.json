@@ -5535,14 +5535,14 @@
         "injury_history": [
             {
                 "datetime": "2026-02-26T18:24:14.218250",
-                "in_game_date": "2029-11-27T00:00:00",
+                "in_game_date": "2029-12-07T00:00:00",
                 "injury_detail": "Sprained knee",
                 "time_out": 4,
                 "time_out_unit": "Weeks"
             },
             {
                 "datetime": "2026-03-04T02:29:38.975093",
-                "in_game_date": "2030-01-06T00:00:00",
+                "in_game_date": "2030-01-10T00:00:00",
                 "injury_detail": "Broken Toe",
                 "time_out": 3,
                 "time_out_unit": "Months"
@@ -7467,7 +7467,7 @@
         "injury_history": [
             {
                 "datetime": "2026-02-26T18:23:32.864689",
-                "in_game_date": "2029-11-24T00:00:00",
+                "in_game_date": "2029-12-07T00:00:00",
                 "injury_detail": "Broken Toe",
                 "time_out": 3,
                 "time_out_unit": "Months"

@@ -3698,7 +3698,7 @@
         "injury_history": [
             {
                 "datetime": "2026-12-02T12:42:35.501151",
-                "in_game_date": "2026-08-14T00:00:00",
+                "in_game_date": "2027-08-14T00:00:00",
                 "injury_detail": "Broken Elbow",
                 "time_out": 2,
                 "time_out_unit": "Months"
@@ -3708,7 +3708,7 @@
         "movement_history": [
             {
                 "kind": "loaned_in",
-                "in_game_date": "2026-08-31T00:00:00",
+                "in_game_date": "2026-07-18T00:00:00",
                 "loan_terms": {
                     "length_seasons": 2.0,
                     "wage_percentage": 50
